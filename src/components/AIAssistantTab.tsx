@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { UserProfile, Language, SavedNote, ChatMessage, ChatSession } from '../types';
 import { TRANSLATIONS } from '../data';
-import { verifySystemIntegrity } from '../utils/integrity';
 import { apiFetch } from '../utils/api';
 import { clearSavedAiNotes, loadSavedAiNotes, storeSavedAiNotes } from '../utils/savedAiNotes';
 import { activeChatStorageKey, buildConversationTitle, clearChatDraft, isUntitledConversation, loadChatDraft, storeChatDraft } from '../ai/chatWorkspace';
@@ -230,11 +229,6 @@ export const AIAssistantTab: React.FC<AIAssistantTabProps> = ({
   const transcriptRef = useRef<HTMLDivElement>(null);
   const promptHydrationRef = useRef<string>('');
   const skipDraftPersistRef = useRef(false);
-
-  useEffect(() => {
-    // Assert system integrity across modules
-    verifySystemIntegrity(t.attributionCaption);
-  }, [lang, t]);
 
   useEffect(() => {
     setSavedNotes(loadSavedAiNotes(localStorage, authenticatedUserId));

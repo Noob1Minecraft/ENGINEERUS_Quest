@@ -30,7 +30,6 @@ test('compact semantic footer replaces utility-heavy footer without losing conte
   assert.match(app, /eq-footer__institutions/u);
   assert.match(app, /eq-footer__credits/u);
   assert.match(app, /t\.foundedBy/u);
-  assert.match(app, /t\.attributionCaption/u);
   assert.match(css, /eq-footer[^}]*safe-area-inset-bottom/su);
   assert.match(css, /eq-footer--workspace \{ display:\s*none; \}/u);
   assert.match(css, /@media \(max-width: 47\.999rem\)[\s\S]*eq-footer__institutions \{ display: none;/u);

@@ -29,14 +29,14 @@ export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({ user, lang }) =>
               {t.leaderboardTitle}
             </h2>
             <p className="eq-legacy-page__description">
-              {t.leaderboardDesc}
+              {t.leaderboardDemoNotice}
             </p>
           </div>
 
           <div className="eq-leaderboard__position">
-            <span>{t.yourPosition}</span>
-            <strong>#7</strong>
-            <small>{t.inKazakhstan} · {user.xp} XP · Lvl {user.level}</small>
+            <span>{t.leaderboardPersonalStats}</span>
+            <strong>{t.leaderboardUnranked}</strong>
+            <small>{user.xp} XP · Lvl {user.level}</small>
           </div>
       </header>
 
@@ -73,10 +73,10 @@ export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({ user, lang }) =>
           })}
 
           <div role="listitem" className="eq-leaderboard-row is-current">
-            <span className="eq-leaderboard-row__rank">07</span>
+            <span className="eq-leaderboard-row__rank" aria-label={t.leaderboardUnranked}>—</span>
             <div className="eq-leaderboard-row__identity">
               <div><strong>{user.username} ({t.you})</strong><span>{t.yourAccount}</span></div>
-              <p>{t.inKazakhstan}</p>
+              <p>{t.leaderboardUnranked}</p>
             </div>
             <div className="eq-leaderboard-row__score"><strong>{user.xp}</strong><span>XP</span></div>
             <span className="eq-leaderboard-row__level"><small>{t.levelLabel}</small>{user.level}</span>

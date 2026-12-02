@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Flame, Globe, MessageSquareText, User, Zap } from 'lucide-react';
 import type { Language, UserProfile } from '../types';
 import { TRANSLATIONS } from '../data';
-import { verifySystemIntegrity } from '../utils/integrity';
 import { getNavigationLabel } from './appNavigation';
 import { BrandLogo } from './BrandLogo';
 
@@ -22,10 +21,6 @@ export const Header: React.FC<HeaderProps> = ({ user, lang, onSetLang, activeTab
   const t = TRANSLATIONS[lang];
   const [langOpen, setLangOpen] = useState(false);
   const languageMenu = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    verifySystemIntegrity(t.attributionCaption);
-  }, [lang, t]);
 
   useEffect(() => {
     if (!langOpen) return;

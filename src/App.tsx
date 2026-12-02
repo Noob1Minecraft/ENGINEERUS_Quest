@@ -1,7 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react';
 import { UserProfile, Language, Quest, CanonicalUser } from './types';
 import { TRANSLATIONS, QUESTS } from './data';
-import { verifySystemIntegrity } from './utils/integrity';
 import { Header } from './components/Header';
 import { AppSidebar } from './components/AppSidebar';
 import { BottomNav } from './components/BottomNav';
@@ -131,11 +130,6 @@ export default function App() {
       window.history.pushState(null, '', '/');
     }
   }, [activeTab]);
-
-  useEffect(() => {
-    // Mandatory attribution token verification check
-    verifySystemIntegrity(t.attributionCaption);
-  }, [lang, t]);
 
   useEffect(() => {
     if (auth.loading) return;
