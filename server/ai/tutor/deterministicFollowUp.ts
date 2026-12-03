@@ -4,6 +4,8 @@ import { isStandardsLookupWarranted } from '../../standards/standardsPolicy';
 import { verifyCalculations, type TutorDraft } from './verifier';
 import {
   findTutorAnchor,
+  isIntermediateStepRequest,
+  planTutoring,
   hasCandidateAnswer,
   isArithmeticOnlyTutorStep,
   isFormulaOnlyTutorStep,
@@ -260,6 +262,45 @@ export function hasVerifiedTutorWorkContext(input: DeterministicTutorFollowUpInp
     && !isStandardsLookupWarranted(anchor.text) && !isStandardsLookupWarranted(input.text));
 }
 
+/** Only explicit current-substitution controls may use this renderer. No model text is read. */
+function renderGuidedCurrentStep(input: DeterministicTutorFollowUpInput): string | undefined {
+  if (!isIntermediateStepRequest(input.text)
+    || (input.explicitMode && input.explicitMode !== 'step_by_step')
+    || input.hasDocument || input.hasImages || input.hasStandards) return undefined;
+  const plan = planTutoring(input.text, input.history, input.explicitMode as 'step_by_step' | undefined);
+  const task = plan.anchorTask;
+  if (!task || !plan.followUp || isStandardsLookupWarranted(task)) return undefined;
+  // Match the complete source problem before reusing the existing quantity/unit parser.
+  const quantity = String.raw`([UR])\s*=\s*(\d+(?:[.,]\d+)?)\s*(V|В|kΩ|Ω|кОм|Ом|kOhm|Ohm)`;
+  const request = String.raw`(?:(?:find(?:\s+the)?(?:\s+current)?|calculate|compute|найди(?:\s+силу\s+тока)?|найти|вычисли|рассчитай)\s+I|I\s*(?:мәнін\s+|шамасын\s+)?тап)`;
+  const match = task.normalize('NFKC').trim().match(new RegExp(
+    String.raw`^(?:(?:Given|Дано|Берілген)\s*:?\s*)?${quantity}\s*(?:[,;]|and|и|және)\s*${quantity}\s*[.;]?\s*${request}\s*[.!?]*$`, 'iu'));
+  if (!match) return undefined;
+  const allowedUnits = new Set(['V', 'В', 'kΩ', 'Ω', 'кОм', 'Ом', 'kOhm', 'Ohm']);
+  if (!allowedUnits.has(match[3]) || !allowedUnits.has(match[6])) return undefined;
+  const parsed = parseOhmAnchor(`${match[1]} = ${match[2]} ${match[3]}, ${match[4]} = ${match[5]} ${match[6]}. Find I.`);
+  if (!parsed || parsed.target !== 'I') return undefined;
+  const voltage = parsed.quantities.get('U')!;
+  const resistance = parsed.quantities.get('R')!;
+  if (voltage.value <= 0 || resistance.value <= 0) return undefined;
+  // Convert resistance only. The requested current is never evaluated.
+  const ohms = Number((resistance.value * (resistance.unit === 'kOhm' ? 1000 : 1)).toPrecision(15));
+  if (!Number.isFinite(ohms) || ohms <= 0) return undefined;
+  const checks = verifyCalculations([{
+    left: resistance, operation: 'multiply', right: { value: 1, unit: '1' },
+    result: { value: ohms, unit: 'Ohm' },
+  }]);
+  if (checks.checked !== 1 || checks.issues.length) return undefined;
+  const conversion = resistance.unit === 'kOhm' ? `${resistance.value} kΩ = ${ohms} Ω. ` : '';
+  const expression = `I = ${voltage.value} / ${ohms} A.`;
+  const templates: Record<SupportedLanguage, string> = {
+    ru: `${conversion}Подставляем в закон Ома: ${expression} Какой результат получится после деления?`,
+    en: `${conversion}Substitute into Ohm’s law: ${expression} What result do you get after dividing?`,
+    kk: `${conversion}Ом заңына қоямыз: ${expression} Бөлгеннен кейін қандай нәтиже шығады?`,
+  };
+  return templates[input.language];
+}
+
 /**
  * Returns fixed text only for tightly bounded, owner-scoped follow-ups. Any
  * ambiguity deliberately falls through to the normal reviewed Tutor pipeline.
@@ -267,6 +308,8 @@ export function hasVerifiedTutorWorkContext(input: DeterministicTutorFollowUpInp
 export function resolveDeterministicTutorFollowUp(
   input: DeterministicTutorFollowUpInput,
 ): string | undefined {
+  const guidedStep = renderGuidedCurrentStep(input);
+  if (guidedStep) return guidedStep;
   if (input.explicitMode || input.hasDocument || input.hasImages || input.hasStandards
     || hasCandidateAnswer(input.text)) return undefined;
   const kind = followUpKind(input.text);

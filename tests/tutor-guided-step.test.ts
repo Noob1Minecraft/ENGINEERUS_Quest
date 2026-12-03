@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import express, { type RequestHandler } from 'express';
+import { createAiRouter } from '../server/routes/ai';
+import { createTutorPipeline, formatVerifiedTutor } from '../server/ai/tutor/pipeline';
+import type { ChatRepository, PersistedChatMessage } from '../server/persistence/chats';
+import { withServer } from './helpers';
+import { planTutoring } from '../server/ai/tutor/taskRouter';
+import { resolveDeterministicTutorFollowUp } from '../server/ai/tutor/deterministicFollowUp';
+
+const session = '123e4567-e89b-42d3-a456-426614174000';
+const otherSession = '123e4567-e89b-42d3-a456-426614174001';
+const task = 'U = 12 V, R = 4 kΩ. Find I.';
+const user = (text: string, id = text): PersistedChatMessage => ({
+  id, text, sender: 'user', module: 'tutor', timestamp: '2026-12-03T00:00:00Z',
+});
+const ai = (text: string): PersistedChatMessage => ({ ...user(text), sender: 'ai' });
+const expected = {
+  ru: '4 kΩ = 4000 Ω. Подставляем в закон Ома: I = 12 / 4000 A. Какой результат получится после деления?',
+  en: '4 kΩ = 4000 Ω. Substitute into Ohm’s law: I = 12 / 4000 A. What result do you get after dividing?',
+  kk: '4 kΩ = 4000 Ω. Ом заңына қоямыз: I = 12 / 4000 A. Бөлгеннен кейін қандай нәтиже шығады?',
+};
+
+async function withRoute(
+  history: PersistedChatMessage[], providerText: string,
+  run: (submit: (text: string, extra?: object, owner?: string, chat?: string, key?: string) => Promise<any>,
+    state: { calls: number; writes: number }) => Promise<void>,
+) {
+  const state = { calls: 0, writes: 0 };
+  const exchanges = new Map<string, any>();
+  const repository = {
+    async beginExchange(owner: string, _token: string, chat: string, key: string, text: string) {
+      const id = `${owner}:${chat}:${key}`;
+      if (!exchanges.has(id)) exchanges.set(id, { userMessage: user(text, id), assistantMessage: null });
+      return { ...exchanges.get(id), progress: {} };
+    },
+    async messages(owner: string, _token: string, chat: string) {
+      return { items: owner === 'owner' && chat === session ? history : [], nextCursor: null };
+    },
+    async completeExchange(owner: string, _token: string, chat: string, key: string, text: string) {
+      const entry = exchanges.get(`${owner}:${chat}:${key}`);
+      const awarded = !entry.assistantMessage;
+      if (awarded) { entry.assistantMessage = ai(text); state.writes++; }
+      return { ...entry, progress: {}, awarded };
+    },
+  } as unknown as ChatRepository;
+  const generate = async () => {
+    state.calls++;
+    return JSON.stringify({ response: providerText, calculations: [], revealsFinalAnswer: false, uncertain: false });
+  };
+  const authenticate: RequestHandler = (req, res, next) => {
+    res.locals.auth = { userId: req.header('x-owner') ?? 'owner', accessToken: 'synthetic', claims: {} }; next();
+  };
+  const app = express(); app.use(express.json());
+  app.use(createAiRouter(authenticate, (_req, _res, next) => next(), {
+    repository, detectLanguage: (_text, requested) => requested,
+    generateResponse: generate, tutorPipeline: createTutorPipeline(generate),
+  }));
+  await withServer(app, async url => {
+    let sequence = 0;
+    const submit = async (text: string, extra = {}, owner = 'owner', chat = session, key = `guided-${sequence++}`) => {
+      const response = await fetch(`${url}/api/module`, { method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key, 'x-owner': owner },
+        body: JSON.stringify({ session_id: chat, module: 'tutor', text, lang: 'ru', ...extra }) });
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    await run(submit, state);
+  });
+}
+
+test('actual module route renders localized C2 steps with zero provider calls and idempotent persistence', async () => {
+  for (const [lang, text] of [['ru', 'Покажи подстановку чисел, но не выполняй деление.'],
+    ['en', 'Substitute the numbers, but do not divide.'], ['kk', 'Сандарды формулаға қой, бірақ есептеме.']] as const) {
+    await withRoute([user(task), ai('U = 99 V, R = 1 Ω. The answer is three milliamperes.')],
+      'I = 12 / 4000 A\n0.003 A', async (submit, state) => {
+        const first = await submit(text, { lang }, 'owner', session, 'guided-same-request');
+        assert.equal(first.response, expected[lang]);
+        assert.equal(first.assistant_message.text, expected[lang]);
+        assert.equal(state.calls, 0);
+        assert.equal(state.writes, 1);
+        const replay = await submit(text, { lang }, 'owner', session, 'guided-same-request');
+        assert.equal(replay.response, expected[lang]);
+        assert.equal(replay.idempotent_replay, true);
+        assert.equal(state.calls, 0);
+        assert.equal(state.writes, 1);
+      });
+  }
+});
+
+test('untrusted draft suffixes cannot reach the rendered response', async () => {
+  for (const suffix of ['0.003', 'The current is three milliamperes.', 'Ток күші үш миллиампер.',
+    '3 mA', 'I\n=\n0.003\nA', 'I = 0.003 / 1 A', 'I = 0.003 × 1 A', 'I = 3 / 1 mA']) {
+    await withRoute([user(task), ai('Try the formula.')], `I = 12 / 4000 A\n${suffix}`,
+      async (submit, state) => {
+        const body = await submit('Покажи подстановку');
+        assert.equal(body.response, expected.ru);
+        assert.equal(state.calls, 0);
+      });
+  }
+});
+
+test('renderer uses the original task after conversion mistakes, never assistant values', async () => {
+  await withRoute([user('U = 12 V, R = 4 kΩ. Найди силу тока I.'), ai('Recall Ohm’s law.'),
+    user('Я думаю, что 4 kΩ = 400 Ω.'), ai('No: 999 Ω.')], 'not used', async (submit, state) => {
+      assert.equal((await submit('Покажи следующий шаг')).response, expected.ru);
+      assert.equal(state.calls, 0);
+    });
+});
+
+test('unsupported or conflicting tasks fall through without borrowing old values', async () => {
+  const fallback = 'Please clarify the original task and units.';
+  for (const bad of ['', 'U = 12 V. Find I.', 'U = 12 V, R = 4 kΩ, R = 2 kΩ. Find I.',
+    'U = 12 V, R = 4 MW. Find I.', 'U = 12 V, R = 4 KOhm. Find I.', 'U = 12 V, R = 4 KΩ. Find I.', 'U = 12 V, R = 0 Ω. Find I.',
+    'U = 12 V, R = 4 kΩ. Find I using I = U * R.', 'A beam has two supports. Find its reactions.',
+    'U = 24 V, R = 6 kΩ. Find I. The answer is 4 mA.',
+    'A beam has two supports. The answer is 4 N.']) {
+    const history = bad ? [user(task), ai('Recall the law.'), user(bad)] : [];
+    await withRoute(history, fallback, async (submit, state) => {
+      assert.equal((await submit('Покажи подстановку')).response, fallback);
+      assert.equal(state.calls, 2);
+    });
+  }
+});
+
+test('another user or session cannot activate the renderer', async () => {
+  await withRoute([user(task), ai('Recall Ohm’s law.')], 'Please provide the task.', async (submit, state) => {
+    assert.equal((await submit('Покажи подстановку', {}, 'outsider')).response, 'Please provide the task.');
+    assert.equal((await submit('Покажи подстановку', {}, 'owner', otherSession)).response, 'Please provide the task.');
+    assert.equal(state.calls, 4);
+  });
+});
+
+test('new supported task replaces old values and initial questions keep the reviewed path', async () => {
+  await withRoute([user(task), ai('Recall the law.'), user('U = 24 V, R = 6 kΩ. Find I.')],
+    'Which relationship connects voltage and resistance?', async (submit, state) => {
+      assert.equal((await submit('Покажи подстановку')).response,
+        '6 kΩ = 6000 Ω. Подставляем в закон Ома: I = 24 / 6000 A. Какой результат получится после деления?');
+      assert.equal(state.calls, 0);
+      assert.equal((await submit(task)).response, 'Which relationship connects voltage and resistance?');
+      assert.equal(state.calls, 2);
+    });
+});
+
+test('ordinary conceptual and correction responses are not rejected by a numeric whitelist', async () => {
+  for (const response of ['Шаг 1: вспомни закон Ома.', 'Кило означает 1000.', 'Kilo means 1000.',
+    'Кило 1000 дегенді білдіреді.', '4 kΩ = 4 * 1000 Ω = 4000 Ω.']) {
+    await withRoute([user(task), ai('Recall the law.')], response, async (submit, state) => {
+      assert.equal((await submit('Объясни перевод единиц подробнее.', { tutor_mode: 'step_by_step' })).response, response);
+      assert.equal(state.calls, 2);
+    });
+  }
+});
+
+test('full explanation stays reviewed and explicitly authorized', async () => {
+  await withRoute([user(task), ai('Recall the law.')], 'I = 0.003 A', async (submit, state) => {
+    assert.equal((await submit('Покажи подстановку', { tutor_mode: 'full_explanation' })).response, 'I = 0.003 A');
+    assert.equal(state.calls, 2);
+  });
+});
+
+
+test('ordinary model output has no intermediate-expression exemption', () => {
+  const plan = planTutoring(task, [], 'step_by_step');
+  for (const response of ['I = 12 / 4000 A', 'I = 12 / 4000 A\nThe current is three milliamperes.',
+    'I = 12 / 4000 A\n0.003', 'I = 0.003 / 1 A', 'I = 3 / 1 mA']) {
+    assert.match(formatVerifiedTutor({ response, calculations: [], revealsFinalAnswer: false, uncertain: false },
+      plan, 'en', task), /^I could not/u);
+  }
+});
+
+
+test('renderer supports explicit source units and conversion rounding without solving current', async () => {
+  for (const [source, response] of [
+    ['R = 4000 Ω, U = 12 V. Find I.', 'Подставляем в закон Ома: I = 12 / 4000 A. Какой результат получится после деления?'],
+    ['Given U = 12 V and R = 1.001 kΩ. Find I.', '1.001 kΩ = 1001 Ω. Подставляем в закон Ома: I = 12 / 1001 A. Какой результат получится после деления?'],
+    ['U = 12 V, R = 4 kΩ. I мәнін тап.', expected.ru],
+  ]) await withRoute([user(source), ai('Try the next step.')], 'not used', async (submit, state) => {
+    assert.equal((await submit('Покажи подстановку')).response, response);
+    assert.equal(state.calls, 0);
+  });
+});
+
+test('missing bounded task and external contexts never enable deterministic current rendering', async () => {
+  await withRoute([user(task), ...Array.from({ length: 4 }, (_, i) => user('Не понимаю', `follow-${i}`))],
+    'Please provide the original task.', async (submit, state) => {
+      assert.equal((await submit('Покажи подстановку')).response, 'Please provide the original task.');
+      assert.equal(state.calls, 2);
+    });
+  const input = { text: 'Покажи подстановку', history: [user(task), ai('Try the law.')],
+    language: 'ru' as const, hasDocument: false, hasImages: false };
+  for (const external of [{ hasDocument: true }, { hasImages: true }, { hasStandards: true }]) {
+    assert.equal(resolveDeterministicTutorFollowUp({ ...input, ...external }), undefined);
+  }
+});

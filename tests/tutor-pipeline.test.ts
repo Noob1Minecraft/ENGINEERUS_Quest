@@ -805,3 +805,53 @@ test('real route wiring retains persistence/reopen/idempotency, failure recovery
     assert.match(policies.at(-2)!, /Hint level 2/);
   });
 });
+
+test('explicit intermediate controls preserve the original task and advance in RU EN KK', () => {
+  const initial = 'U = 12 V, R = 4 kΩ. Найди силу тока I.';
+  const history = [message(initial), message('I = U/R'), assistantMessage('4 kΩ = 4000 Ω.')];
+  const requests = [
+    'Покажи следующий шаг', 'Подставь числа, но не вычисляй', 'Покажи подстановку',
+    'Покажи подстановку чисел, но не выполняй деление.',
+    'Покажи следующий шаг с подстановкой чисел, но не выполняй деление.',
+    'Show the next step', 'Show the numerical substitution without calculating the final answer.',
+    'Substitute the numbers, but do not divide.',
+    'Келесі қадамды көрсет', 'Сандарды формулаға қой, бірақ есептеме.',
+  ];
+  for (const text of requests) {
+    const plan = planTutoring(text, history);
+    assert.equal(plan.mode, 'step_by_step', text);
+    assert.equal(plan.followUp, true, text);
+    assert.equal(plan.anchorTask, initial, text);
+    assert.equal(plan.neededFullExplanation, false, text);
+    assert.equal(findTutorAnchor([...history, message(text)])?.text, initial, text);
+  }
+  assert.equal(planTutoring(initial, history).mode, 'hint');
+  assert.equal(planTutoring(initial, history).hintLevel, 1);
+  assert.equal(planTutoring('Покажи следующий шаг', history, 'hint').mode, 'hint');
+});
+
+test('review corrects a wrong kiloohm conversion without revealing current', async () => {
+  const task = 'U = 12 V, R = 4 kΩ. Найди I.';
+  const latest = 'Я думаю, что 4 kΩ = 400 Ω.';
+  const conversion: TutorDraft['calculations'][number] = {
+    left: { value: 4, unit: 'kOhm' }, operation: 'multiply', right: { value: 1, unit: '1' },
+    result: { value: 4000, unit: 'Ohm' },
+  };
+  let calls = 0;
+  const correction = 'Нет, 4 kΩ = 4000 Ω: приставка кило означает 1000.';
+  const pipeline = createTutorPipeline(async () => JSON.stringify({
+    ...draft(++calls === 1 ? '4 kΩ = 400 Ω.' : correction),
+    calculations: [{ ...conversion, result: { value: calls === 1 ? 400 : 4000, unit: 'Ohm' } }],
+  }));
+  const result = await pipeline({ plan: planTutoring(latest, [message(task)]), language: 'ru', originalTask: task,
+    knowledge: existingTutorKnowledge({ prompt: latest, policy: '', sources: [] }) });
+  assert.equal(result, correction);
+  assert.equal(calls, 2);
+});
+
+
+test('C2 whole-response checks do not expand into unrelated mechanics guidance', () => {
+  const task = 'Тело массой 3 кг ускоряется с ускорением 2 м/с². Как определить силу?';
+  const response = 'F = 3 * 2 N';
+  assert.equal(formatVerifiedTutor(draft(response), planTutoring(task, [], 'step_by_step'), 'ru', task), response);
+});

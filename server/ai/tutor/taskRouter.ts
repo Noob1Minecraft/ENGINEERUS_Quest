@@ -20,6 +20,13 @@ const CHECK = /(?:check\s+my\s+(?:answer|solution|work)|проверь\s+(?:мо
 const QUIZ = /(?:quiz\s+me|test\s+my\s+knowledge|проверь\s+мои\s+знания|задай\s+(?:мне\s+)?вопрос|мені\s+сына|білімімді\s+тексер)/iu;
 const HINT = /(?:give\s+(?:me\s+)?(?:a\s+)?hint|подсказ|кеңес\s+бер|ишара)/iu;
 const STEPS = /(?:step[ -]by[ -]step|пошагов|қадамдап)/iu;
+// A bounded, standalone request for one more step; never a request for the full answer.
+const INTERMEDIATE_STEP = /^(?:please\s+)?(?:покажи\s+(?:следующий\s+шаг(?:\s+с\s+подстановкой\s+чисел)?|подстановку(?:\s+чисел)?)|подставь\s+(?:числа|значения)|show\s+(?:me\s+)?(?:the\s+)?(?:next\s+step|(?:numeric(?:al)?\s+)?substitution)|substitute\s+(?:the\s+)?(?:numbers|values)|келесі\s+қадамды\s+көрсет|(?:сандарды|мәндерді)\s+(?:формулаға\s+)?қой)(?:\s*,?\s*(?:но\s+не\s+(?:вычисляй|считай|выполняй\s+деление)|(?:but\s+)?do\s+not\s+(?:calculate|divide)|without\s+calculating(?:\s+the\s+final\s+answer)?|бірақ\s+есептеме))?\s*[.!?]*$/iu;
+
+export function isIntermediateStepRequest(text: string): boolean {
+  return INTERMEDIATE_STEP.test(text.trim());
+}
+
 const CANDIDATE_ANSWER = /(?:\b(?:answer|result)\s+(?:(?:is|will\s+be|would\s+be)\s+)?|(?:ответ|результат)\s+(?:(?:будет|получится|равен|это)\s+)?|(?:жауап|нәтиже)(?:ы)?\s+(?:(?:болады|шығады|тең)\s+)?)[^\d+−-]{0,20}[-+−]?\d+(?:[.,]\d+)?/iu;
 const SYMBOLIC_CANDIDATE = /^\s*[UIR]\s*=\s*[-+−]?\d+(?:[.,]\d+)?(?:\s*(?:mA|A|А|mV|kV|V|В|kΩ|Ω|кОм|Ом|kOhm|Ohm))?\s*[.!?？]*\s*$/u;
 const SYMBOLIC_FORMULA = /^\s*[UIR]\s*=\s*[UIR](?:\s*[*/+−-]\s*[UIR])+\s*[.!?？]*\s*$/u;
@@ -54,7 +61,7 @@ export function isSymbolicEngineeringFollowUp(text: string): boolean {
 }
 
 export function isTutorControlFollowUp(text: string): boolean {
-  return MORE.test(text) || FULL.test(text) || CHECK.test(text) || QUIZ.test(text) || HINT.test(text) || STEPS.test(text);
+  return MORE.test(text) || FULL.test(text) || CHECK.test(text) || QUIZ.test(text) || HINT.test(text) || STEPS.test(text) || isIntermediateStepRequest(text);
 }
 
 export function isTutorFollowUp(text: string): boolean {
@@ -64,7 +71,7 @@ export function isTutorFollowUp(text: string): boolean {
 
 function isStandaloneControl(text: string): boolean {
   return /^(?:please\s+)?(?:i\s+(?:still\s+)?(?:don['’]?t|do not)\s+understand|explain\s+(?:more|simpler)|show\s+(?:the\s+)?full\s+(?:solution|explanation)|give\s+(?:me\s+)?(?:a\s+)?hint|check\s+my\s+(?:answer|solution|work)|quiz\s+me|step[ -]by[ -]step|не\s+понимаю|объясни\s+(?:подробнее|проще)|покажи\s+(?:полное\s+)?(?:решение|ответ)|реши\s+полностью|дай\s+подсказку|проверь\s+(?:мо[йёею]\s+)?(?:решение|ответ)|түсінбедім|түсінбеймін|толығырақ\s+түсіндір|толық\s+шешім|ишара|қадамдап|мені\s+сына)\s*[.!?]*$/iu.test(text.trim())
-    || isFormulaOnlyTutorStep(text) || isArithmeticOnlyTutorStep(text) || hasCandidateAnswer(text);
+    || isIntermediateStepRequest(text) || isFormulaOnlyTutorStep(text) || isArithmeticOnlyTutorStep(text) || hasCandidateAnswer(text);
 }
 
 function isNonAnchorTutorStep(text: string): boolean {
@@ -102,13 +109,28 @@ export function planTutoring(
   const standalone = isStandaloneControl(text) || contextualCandidate;
   let anchorIndex = -1;
   users.forEach((message, index) => { if (!isNonAnchorTutorStep(message.text)) anchorIndex = index; });
+  if (isIntermediateStepRequest(text)) {
+    // Skip only recognized learner work, never a newer substantive task.
+    const conversion = /^(?:(?:я\s+думаю,?\s+что|i\s+think(?:\s+that)?|меніңше)\s+)?[-+−]?\d+(?:[.,]\d+)?\s*(?:kΩ|Ω|кОм|Ом|kOhm|Ohm)\s*=\s*[-+−]?\d+(?:[.,]\d+)?\s*(?:kΩ|Ω|кОм|Ом|kOhm|Ohm)\s*[.!?]*$/iu;
+    anchorIndex = -1;
+    for (let index = users.length - 1; index >= 0; index--) {
+      const prior = users[index].text;
+      // A candidate embedded in a new problem is substantive context, not a bare learner answer.
+      const standaloneStep = isNonAnchorTutorStep(prior)
+        && (!hasCandidateAnswer(prior) || isShortTutorResult(prior));
+      if (standaloneStep || conversion.test(prior.trim())) continue;
+      anchorIndex = index;
+      break;
+    }
+  }
+
   const category = standalone && anchorIndex >= 0 ? routeTutorTask(users[anchorIndex].text) : routeTutorTask(text);
   const completedFollowUps = standalone ? anchorIndex >= 0 ? users.length - anchorIndex - 1 : users.length : 0;
   const contextFreeCandidate = hasCandidateAnswer(text) && !isShortTutorResult(text);
   const candidateAnswer = contextFreeCandidate || contextualCandidate;
   let mode: TutorMode = explicit ?? (candidateAnswer ? 'check_my_solution' : FULL.test(text) ? 'full_explanation'
     : CHECK.test(text) ? 'check_my_solution' : QUIZ.test(text) ? 'quiz_me'
-      : STEPS.test(text) ? 'step_by_step' : 'hint');
+      : STEPS.test(text) || isIntermediateStepRequest(text) ? 'step_by_step' : 'hint');
   let hintLevel: 0 | 1 | 2 | 3 = mode === 'hint' ? (MORE.test(text) || HINT.test(text)) && users.length > 0
     ? Math.min(3, completedFollowUps + 2) as 2 | 3 : 1 : mode === 'step_by_step' ? 3 : 0;
   if (!explicit && mode === 'hint' && MORE.test(text) && completedFollowUps >= 2) {
