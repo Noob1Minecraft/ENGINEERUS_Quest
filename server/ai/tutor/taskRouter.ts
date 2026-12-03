@@ -23,8 +23,20 @@ const STEPS = /(?:step[ -]by[ -]step|пошагов|қадамдап)/iu;
 // A bounded, standalone request for one more step; never a request for the full answer.
 const INTERMEDIATE_STEP = /^(?:please\s+)?(?:покажи\s+(?:следующий\s+шаг(?:\s+с\s+подстановкой\s+чисел)?|подстановку(?:\s+чисел)?)|подставь\s+(?:числа|значения)|show\s+(?:me\s+)?(?:the\s+)?(?:next\s+step|(?:numeric(?:al)?\s+)?substitution)|substitute\s+(?:the\s+)?(?:numbers|values)|келесі\s+қадамды\s+көрсет|(?:сандарды|мәндерді)\s+(?:формулаға\s+)?қой)(?:\s*,?\s*(?:но\s+не\s+(?:вычисляй|считай|выполняй\s+деление)|(?:but\s+)?do\s+not\s+(?:calculate|divide)|without\s+calculating(?:\s+the\s+final\s+answer)?|бірақ\s+есептеме))?\s*[.!?]*$/iu;
 
+// A composite control may acknowledge a known Ohm formula, but cannot introduce
+// source values or another task. The entire remainder must still be a bounded
+// intermediate command with an explicit prohibition on the final calculation.
+const KNOWN_OHM_FORMULA = String.raw`(?:I\s*=\s*U\s*/\s*R|U\s*=\s*I\s*[*×]\s*R|R\s*=\s*U\s*/\s*I)`;
+const COMPOSITE_STEP = new RegExp(
+  String.raw`^(?:(?:я\s+знаю\s+формулу|i\s+know\s+the\s+formula)\s+${KNOWN_OHM_FORMULA}|мен\s+${KNOWN_OHM_FORMULA}\s+формуласын\s+білемін)\s*[.;]\s*([\s\S]+)$`, 'iu');
+const NO_FINAL_CALCULATION = /(?:но\s+не\s+(?:вычисляй|считай|выполняй\s+деление)|(?:but\s+)?do\s+not\s+(?:calculate|divide)|without\s+calculating(?:\s+the\s+final\s+answer)?|бірақ\s+есептеме)\s*[.!?]*$/iu;
+
 export function isIntermediateStepRequest(text: string): boolean {
-  return INTERMEDIATE_STEP.test(text.trim());
+  const trimmed = text.trim();
+  if (INTERMEDIATE_STEP.test(trimmed)) return true;
+  if (trimmed.length > 512) return false;
+  const request = trimmed.match(COMPOSITE_STEP)?.[1];
+  return Boolean(request && INTERMEDIATE_STEP.test(request) && NO_FINAL_CALCULATION.test(request));
 }
 
 const CANDIDATE_ANSWER = /(?:\b(?:answer|result)\s+(?:(?:is|will\s+be|would\s+be)\s+)?|(?:ответ|результат)\s+(?:(?:будет|получится|равен|это)\s+)?|(?:жауап|нәтиже)(?:ы)?\s+(?:(?:болады|шығады|тең)\s+)?)[^\d+−-]{0,20}[-+−]?\d+(?:[.,]\d+)?/iu;

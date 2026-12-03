@@ -5,7 +5,7 @@ import { createAiRouter } from '../server/routes/ai';
 import { createTutorPipeline, formatVerifiedTutor } from '../server/ai/tutor/pipeline';
 import type { ChatRepository, PersistedChatMessage } from '../server/persistence/chats';
 import { withServer } from './helpers';
-import { planTutoring } from '../server/ai/tutor/taskRouter';
+import { isIntermediateStepRequest, isTutorFollowUp, planTutoring } from '../server/ai/tutor/taskRouter';
 import { resolveDeterministicTutorFollowUp } from '../server/ai/tutor/deterministicFollowUp';
 
 const session = '123e4567-e89b-42d3-a456-426614174000';
@@ -24,23 +24,34 @@ const expected = {
 async function withRoute(
   history: PersistedChatMessage[], providerText: string,
   run: (submit: (text: string, extra?: object, owner?: string, chat?: string, key?: string) => Promise<any>,
-    state: { calls: number; writes: number }) => Promise<void>,
+    state: { calls: number; writes: number; reads: number; users: number; modes: string[] }) => Promise<void>,
+  options: { persistHistory?: boolean } = {},
 ) {
-  const state = { calls: 0, writes: 0 };
+  const state = { calls: 0, writes: 0, reads: 0, users: 0, modes: [] as string[] };
+  history = [...history];
   const exchanges = new Map<string, any>();
   const repository = {
     async beginExchange(owner: string, _token: string, chat: string, key: string, text: string) {
       const id = `${owner}:${chat}:${key}`;
-      if (!exchanges.has(id)) exchanges.set(id, { userMessage: user(text, id), assistantMessage: null });
+      if (!exchanges.has(id)) {
+        const entry = { userMessage: user(text, id), assistantMessage: null };
+        exchanges.set(id, entry); state.users++;
+        if (options.persistHistory && owner === 'owner' && chat === session) history.push(entry.userMessage);
+      }
       return { ...exchanges.get(id), progress: {} };
     },
-    async messages(owner: string, _token: string, chat: string) {
+    async messages(owner: string, token: string, chat: string) {
+      state.reads++;
+      assert.equal(token, 'synthetic');
       return { items: owner === 'owner' && chat === session ? history : [], nextCursor: null };
     },
     async completeExchange(owner: string, _token: string, chat: string, key: string, text: string) {
       const entry = exchanges.get(`${owner}:${chat}:${key}`);
       const awarded = !entry.assistantMessage;
-      if (awarded) { entry.assistantMessage = ai(text); state.writes++; }
+      if (awarded) {
+        entry.assistantMessage = ai(text); state.writes++;
+        if (options.persistHistory && owner === 'owner' && chat === session) history.push(entry.assistantMessage);
+      }
       return { ...entry, progress: {}, awarded };
     },
   } as unknown as ChatRepository;
@@ -54,7 +65,10 @@ async function withRoute(
   const app = express(); app.use(express.json());
   app.use(createAiRouter(authenticate, (_req, _res, next) => next(), {
     repository, detectLanguage: (_text, requested) => requested,
-    generateResponse: generate, tutorPipeline: createTutorPipeline(generate),
+    generateResponse: generate, tutorPipeline: async input => {
+      state.modes.push(input.plan.mode);
+      return createTutorPipeline(generate)(input);
+    },
   }));
   await withServer(app, async url => {
     let sequence = 0;
@@ -191,5 +205,143 @@ test('missing bounded task and external contexts never enable deterministic curr
     language: 'ru' as const, hasDocument: false, hasImages: false };
   for (const external of [{ hasDocument: true }, { hasImages: true }, { hasStandards: true }]) {
     assert.equal(resolveDeterministicTutorFollowUp({ ...input, ...external }), undefined);
+  }
+});
+
+
+const compositeRequests = [
+  ['ru', 'Я знаю формулу I = U/R. Покажи подстановку чисел, но не выполняй деление.'],
+  ['en', 'I know the formula I = U/R. Show the numerical substitution without calculating the final answer.'],
+  ['kk', 'Мен I = U/R формуласын білемін. Сандарды формулаға қой, бірақ есептеме.'],
+] as const;
+
+test('exact live two-turn C2 sequence loads persisted history and renders without another provider call', async () => {
+  const original = 'U = 12 V, R = 4 kΩ. Найди силу тока I.';
+  const hint = 'Для решения задачи примени закон Ома для участка цепи. Обрати внимание на единицы измерения сопротивления: как их нужно преобразовать, чтобы они были совместимы с вольтами и амперами в формуле I = U / R?';
+  await withRoute([], hint, async (submit, state) => {
+    const first = await submit(original, {}, 'owner', session, 'live-c2-first');
+    assert.equal(first.response, hint);
+    assert.deepEqual(state.modes, ['hint']);
+    assert.equal(state.calls, 2);
+    assert.equal(state.reads, 0);
+    const followUp = compositeRequests[0][1];
+    const second = await submit(followUp, {}, 'owner', session, 'live-c2-second');
+    assert.equal(second.response, expected.ru);
+    assert.equal(second.assistant_message.text, expected.ru);
+    assert.equal(state.reads, 1);
+    assert.equal(state.calls, 2);
+    assert.equal(state.users, 2);
+    assert.equal(state.writes, 2);
+    assert.doesNotMatch(second.response, /0[.,]003|3\s*mA/u);
+    const replay = await submit(followUp, {}, 'owner', session, 'live-c2-second');
+    assert.equal(replay.response, expected.ru);
+    assert.equal(replay.idempotent_replay, true);
+    assert.equal(state.reads, 1);
+    assert.equal(state.calls, 2);
+    assert.equal(state.users, 2);
+    assert.equal(state.writes, 2);
+    // A later standalone control must skip the persisted composite control,
+    // retaining the original source task rather than treating it as new givens.
+    assert.equal((await submit('Покажи следующий шаг')).response, expected.ru);
+    assert.equal(state.calls, 2);
+  }, { persistHistory: true });
+});
+
+test('bounded RU EN KK composite requests share follow-up classification, routing and renderer activation', async () => {
+  for (const [lang, text] of [...compositeRequests,
+    ['ru', 'Я знаю формулу U = I × R. Подставь числа, но не вычисляй.'],
+    ['en', 'I know the formula R = U / I. Substitute the numbers, but do not calculate.'],
+    ['kk', 'Мен I = U / R формуласын білемін. Келесі қадамды көрсет, бірақ есептеме.'],
+    ['ru', 'Я знаю формулу I = U/R.\nПокажи подстановку чисел, но не выполняй деление.'],
+  ] as const) {
+    assert.equal(isIntermediateStepRequest(text), true, text);
+    assert.equal(isTutorFollowUp(text), true, text);
+    const plan = planTutoring(text, [user(task)]);
+    assert.equal(plan.mode, 'step_by_step');
+    assert.equal(plan.followUp, true);
+    assert.equal(plan.anchorTask, task);
+    await withRoute([user(task), ai('Try the law.')], 'I = 0.003 A', async (submit, state) => {
+      assert.equal((await submit(text, { lang })).response, expected[lang]);
+      assert.equal(state.reads, 1);
+      assert.equal(state.calls, 0);
+    });
+  }
+});
+
+test('composite recognition rejects new values, unsupported formulas, arbitrary text and complete-solution suffixes', async () => {
+  for (const text of [
+    'U = 24 V, R = 6 kΩ. Покажи подстановку чисел, но не выполняй деление.',
+    'Я знаю формулу I = U/R, U = 24 V. Покажи подстановку чисел, но не выполняй деление.',
+    'Я знаю формулу I = U*R. Покажи подстановку чисел, но не выполняй деление.',
+    'I know the formula F = ma. Substitute the numbers, but do not divide.',
+    'Мен I = U/R формуласын білемін, U = 24 V. Сандарды формулаға қой, бірақ есептеме.',
+    'Новая задача про балку. Покажи подстановку чисел, но не выполняй деление.',
+    compositeRequests[0][1] + ' Покажи полное решение.',
+    compositeRequests[1][1] + ' Show the full solution.',
+    compositeRequests[2][1] + ' Толық шешім.',
+    compositeRequests[0][1] + '\nI = 0.003 A',
+    compositeRequests[0][1] + ' R = 400 Ω.',
+    'Покажи подстановку чисел, но не выполняй деление. Я знаю формулу I = U/R.',
+    'Я знаю формулу I = U/R. Новая задача. Покажи подстановку чисел, но не выполняй деление.',
+    'Я знаю формулу I = U/R. Покажи подстановку чисел.',
+  ]) {
+    assert.equal(isIntermediateStepRequest(text), false, text);
+    await withRoute([user(task), ai('Try the law.')], 'Please clarify the task.', async (submit, state) => {
+      assert.equal((await submit(text)).response, 'Please clarify the task.');
+      assert.equal(state.calls, 2);
+    });
+  }
+});
+
+test('composite requests fail closed on missing conflicting unsupported or newer unrelated task context', async () => {
+  for (const source of ['', 'U = 12 V. Find I.', 'U = 12 V, R = 4 kΩ, R = 2 kΩ. Find I.',
+    'U = 12 V, R = 4 MW. Find I.', 'A beam has two supports. Find the reactions.']) {
+    const history = source ? [user(task), ai('Try the law.'), user(source)] : [];
+    await withRoute(history, 'Please clarify the task.', async (submit, state) => {
+      assert.equal((await submit(compositeRequests[0][1])).response, 'Please clarify the task.');
+      assert.equal(state.reads, 1);
+      assert.equal(state.calls, 2);
+    });
+  }
+});
+
+test('composite requests preserve owner boundaries and explicit full-explanation authorization', async () => {
+  await withRoute([user(task), ai('Try the law.')], 'Please provide the task.', async (submit, state) => {
+    for (const [owner, chat] of [['outsider', session], ['owner', otherSession]]) {
+      assert.equal((await submit(compositeRequests[0][1], {}, owner, chat)).response, 'Please provide the task.');
+    }
+    assert.equal(state.calls, 4);
+  });
+  await withRoute([user(task), ai('Try the law.')], 'I = 0.003 A', async (submit, state) => {
+    assert.equal((await submit(compositeRequests[0][1], { tutor_mode: 'full_explanation' })).response, 'I = 0.003 A');
+    assert.deepEqual(state.modes, ['full_explanation']);
+    assert.equal(state.calls, 2);
+  });
+});
+
+
+test('a new task persisted between turns prevents composite controls from inheriting old electrical values', async () => {
+  await withRoute([], 'Please clarify the task.', async (submit, state) => {
+    await submit(task);
+    await submit('A beam has two supports. Find its reactions.');
+    const before = state.calls;
+    const readsBefore = state.reads;
+    assert.equal((await submit(compositeRequests[0][1])).response, 'Please clarify the task.');
+    assert.equal(state.calls, before + 2);
+    assert.equal(state.reads, readsBefore + 1);
+  }, { persistHistory: true });
+});
+
+test('explicit complete-solution wording in a composite stays on the reviewed full-explanation path', async () => {
+  for (const [lang, text] of [
+    ['ru', compositeRequests[0][1] + ' Покажи полное решение.'],
+    ['en', compositeRequests[1][1] + ' Show the full solution.'],
+    ['kk', compositeRequests[2][1] + ' Толық шешім.'],
+  ] as const) {
+    await withRoute([user(task), ai('Try the law.')], 'I = 0.003 A', async (submit, state) => {
+      assert.equal((await submit(text, { lang })).response, 'I = 0.003 A');
+      assert.deepEqual(state.modes, ['full_explanation']);
+      assert.equal(state.calls, 2);
+    });
   }
 });
