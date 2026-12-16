@@ -6,6 +6,7 @@ import type { BottomNav } from './BottomNav';
 import type { CanonicalUser, Language, Quest, UserProfile } from '../types';
 import type { GamificationState } from '../gamification/gamificationApi';
 import type { BetaParticipant } from '../beta/betaApi';
+import type { TutorController } from './tutorController';
 export type DashboardChromeProps = {
  user: UserProfile; lang: Language; authenticated: boolean; userId: string | null; authLoading: boolean; account: CanonicalUser | null; accountLoading: boolean;
  gamification: GamificationState | null; gamificationStatus: 'idle'|'loading'|'ready'|'error'; quests: Record<string,Quest>;
@@ -18,6 +19,8 @@ export type QuestsChromeProps = {
  quests: Record<string, Quest>; gamification: GamificationState | null; gamificationStatus: 'idle'|'loading'|'ready'|'error';
  onCompleteQuest: (questId: string) => Promise<void>; onNavigate: (tab: string, module?: string) => void; onRequireAuth: () => void;
 };
+/** V12 AI Tutor presentation: renders the existing AIAssistantTab state and handlers (controller). */
+export type TutorChromeProps = { controller: TutorController; onNavigate: (tab: string, module?: string) => void; onRequireAuth: () => void };
 /** V12 Learning & books page: static roadmap and verified book list; navigation only. */
 export type LearningChromeProps = { lang: Language; onNavigate: (tab: string, module?: string) => void };
 // Presentation slots only: no routes, auth decisions, data fetching or module state.
@@ -28,6 +31,7 @@ export type ApplicationChrome = {
   Dashboard?: ComponentType<DashboardChromeProps>;
   Quests?: ComponentType<QuestsChromeProps>;
   Learning?: ComponentType<LearningChromeProps>;
+  Tutor?: ComponentType<TutorChromeProps>;
   Header: ComponentType<ChromeHeaderProps>;
   Sidebar: ComponentType<ChromeSidebarProps>;
   BottomNav: ComponentType<ChromeBottomNavProps>;

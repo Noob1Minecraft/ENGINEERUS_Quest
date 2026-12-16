@@ -10,6 +10,7 @@ import '../dashboard/dashboard.css';
 import './pages.css';
 import '../quests/quests.css';
 import '../learning/learning-page.css';
+import '../tutor/tutor.css';
 
 // DEV-only, localhost-only entry for the V12 shell. Production builds and the
 // default "/" entry never import it; App is unchanged and owns all behaviour.
@@ -27,6 +28,7 @@ async function start() {
     if (params.get('progress') === '1') overlays.installProgressFixture();
     const questMode = params.get('quests');
     if (questMode && ['progress', 'done', 'empty', 'claimfail'].includes(questMode)) overlays.installQuestFixture(questMode);
+    if (params.get('tutor') === 'demo') overlays.installTutorFixture(language === 'kk' || language === 'en' ? language : 'ru');
   }
   // ?theme= overrides the stored preference for this page view only (nothing is written).
   const theme = params.get('theme');

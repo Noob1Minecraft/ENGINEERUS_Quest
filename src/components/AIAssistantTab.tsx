@@ -17,6 +17,7 @@ import {
 import { AiAttachmentPicker } from './AiAttachmentPicker';
 import { Button } from './ui';
 import { useDialogFocus } from '../hooks/useDialogFocus';
+import type { TutorController } from './tutorController';
 import {
   DraftingCompass,
   GraduationCap,
@@ -62,6 +63,8 @@ interface AIAssistantTabProps {
   imageContext?: Array<{ id: string; name: string }>;
   onClearImageContext?: () => void;
   onSelectImageContext?: (images: Array<{ id: string; name: string }>) => void;
+  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
+  renderV12?: (controller: TutorController) => React.ReactNode;
 }
 
 const PRESET_QUESTIONS: Record<string, Record<Language, string[]>> = {
@@ -175,6 +178,7 @@ export const AIAssistantTab: React.FC<AIAssistantTabProps> = ({
   imageContext = [],
   onClearImageContext,
   onSelectImageContext,
+  renderV12,
 }) => {
   const t = TRANSLATIONS[lang];
   const [activeSubView, setActiveSubView] = useState<'chat' | 'saved'>('chat');
@@ -916,6 +920,46 @@ export const AIAssistantTab: React.FC<AIAssistantTabProps> = ({
       )}
     </div>
   );
+
+  if (renderV12) {
+    // Same state owner, same handlers; only the presentation differs. All hooks above have run.
+    const controller: TutorController = {
+      lang, user, authenticatedUserId,
+      modules: Object.keys(MODULE_CONFIG),
+      moduleInfo: (id) => ({ label: MODULE_CONFIG[id]?.label ?? id, description: MODULE_CONFIG[id]?.description[lang] ?? '' }),
+      selectedModule, selectModule: setSelectedModule,
+      presets: PRESET_QUESTIONS[selectedModule]?.[lang] || PRESET_QUESTIONS[selectedModule]?.ru || [],
+      activeSubView, setActiveSubView, isFullscreen, setIsFullscreen,
+      sessions, activeSession, activeSessionId, selectSession, createChat: handleCreateNewChat,
+      hasOlderSessions: Boolean(sessionCursor), loadingOlderSessions, loadOlderSessions,
+      messages,
+      hasOlderMessages: Boolean(activeSessionId && messageCursors[activeSessionId]),
+      loadingMessages: Boolean(activeSessionId && loadingMessageSessions.has(activeSessionId)),
+      loadOlderMessages, translateMsgText, translateSessionTitle,
+      loading, persistenceError, canRetry: Boolean(failedSubmission),
+      retry: () => { if (failedSubmission) void handleSendPrompt(undefined, failedSubmission); },
+      promptText, setPromptText, send: (text) => { void handleSendPrompt(text); },
+      copiedId, copyText: handleCopyText,
+      isSaved: (msg) => savedNotes.some((n) => n.response === msg.text || (msg.queryForAi && n.query === msg.queryForAi)),
+      toggleSave: (msg) => handleSaveResponse(
+        msg.queryForAi || (lang === 'kk' ? 'Инженерлік сұраныс' : lang === 'en' ? 'Engineering Request' : 'Инженерный запрос'),
+        translateMsgText(msg.text, msg.id),
+        msg.module,
+      ),
+      rename: { target: renameTarget, open: openRenameDialog, title: newTitleInput, setTitle: setNewTitleInput, submit: () => { if (renameTarget) void handleRenameChat(renameTarget.id, newTitleInput); } },
+      remove: { target: deleteTarget, open: openDeleteDialog, confirm: () => { if (deleteTarget) void handleDeleteChat(deleteTarget.id); } },
+      closeManagement: closeManagementDialog, mutationPending: sessionMutationPending,
+      savedNotes, filteredSavedNotes, searchQuery, setSearchQuery, savedFilterModule, setSavedFilterModule,
+      deleteSavedNote: handleDeleteSavedNote, clearSavedNotes: handleClearSavedNotes, downloadNote: handleDownloadNote,
+      documentContext: documentContext ?? null, imageContext,
+      selectDocument: (value) => onSelectDocumentContext?.(value),
+      selectImages: (value) => onSelectImageContext?.(value),
+      removeDocument: () => { onClearDocumentContext?.(); onSelectDocumentContext?.(null); },
+      removeImage: (id) => onSelectImageContext?.(imageContext.filter((item) => item.id !== id)),
+      transcriptRef, messagesEndRef,
+    };
+    return <>{renderV12(controller)}</>;
+  }
 
   return (
     <div

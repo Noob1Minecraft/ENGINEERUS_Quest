@@ -90,3 +90,47 @@ export function installQuestFixture(mode: string) {
     return previous(input, init);
   };
 }
+
+/**
+ * Localhost-only Tutor overlay (?tutor=demo). Makes chat create/rename/delete and POST /api/module
+ * answer with SYNTHETIC data in the exact shapes AIAssistantTab already consumes. Replies are
+ * fixed demo text (marked "[Демо]"), never an AI call. Without this overlay those requests
+ * return 501 from the base fixture, which exercises the real error + retry path.
+ */
+export function installTutorFixture(language: 'ru' | 'kk' | 'en') {
+  if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) throw new Error('V12 fixture requires localhost DEV');
+  const stamp = () => new Date().toISOString();
+  let counter = 0;
+  const reply = {
+    ru: '[Демо-ответ фикстуры, не ИИ] Хороший шаг. Проверьте, что учли **все внешние нагрузки**, и запишите уравнение равновесия сил по оси y. Что получается?',
+    kk: '[Фикстураның демо-жауабы, ЖИ емес] Жақсы қадам. **Барлық сыртқы жүктемелерді** ескергеніңізді тексеріп, y осі бойынша күштердің тепе-теңдік теңдеуін жазыңыз. Не шығады?',
+    en: '[Fixture demo reply, not AI] Good step. Check that you included **every external load**, then write the force equilibrium equation along y. What do you get?',
+  }[language];
+  const previous = window.fetch.bind(window);
+  const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } });
+  window.fetch = async (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.origin);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (url.origin !== location.origin) return previous(input, init);
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    if (url.pathname === '/api/chats' && method === 'POST') {
+      counter += 1;
+      return json({ session: { id: `00000000-0000-4000-8000-0000000001${String(counter).padStart(2, '0')}`, title: body.title ?? 'New conversation', module: body.module ?? 'tutor', createdAt: stamp(), updatedAt: stamp() } });
+    }
+    const chat = url.pathname.match(/^\/api\/chats\/([^/]+)$/);
+    if (chat && method === 'PATCH') return json({ session: { id: decodeURIComponent(chat[1]), title: body.title, module: 'tutor', createdAt: stamp(), updatedAt: stamp() } });
+    if (chat && method === 'DELETE') return new Response(null, { status: 204 });
+    if (url.pathname === '/api/module' && method === 'POST') {
+      await new Promise(resolve => setTimeout(resolve, 900));
+      const requestId = new Headers(init?.headers).get('Idempotency-Key') ?? String(Date.now());
+      const now = Date.now();
+      return json({
+        status: 'ok', response: reply, response_type: 'answer',
+        user_message: { id: `u-${requestId}`, sender: 'user', text: body.text, module: body.module, timestamp: new Date(now).toISOString(), requestId: `ai:${body.module}:${requestId}` },
+        assistant_message: { id: `a-${requestId}`, sender: 'ai', text: reply, module: body.module, timestamp: new Date(now + 1).toISOString() },
+        xp: 120, level: 2, streak: 1, requests_count: 3, material_count: 0, patent_count: 0, modules_used: [body.module],
+      });
+    }
+    return previous(input, init);
+  };
+}

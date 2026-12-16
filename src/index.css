@@ -25,6 +25,11 @@
 @source not "../tests/v12-pages.test.ts";
 @source not "../tests/fixtures/v12-pages.cases.tsx";
 @source not "../docs/design/v12-phase3.md";
+@source not "../tests/v12-tutor.test.ts";
+@source not "../tests/fixtures/v12-tutor.cases.tsx";
+@source not "../docs/design/v12-tutor-inventory.md";
+@source not "../docs/design/v12-phase4a.md";
+@source not "./components/tutorController.ts";
 
 :root {
   color-scheme: light;

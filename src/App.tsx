@@ -3,6 +3,7 @@ import { UserProfile, Language, Quest, CanonicalUser } from './types';
 import { TRANSLATIONS, QUESTS } from './data';
 import { Header } from './components/Header';
 import type { ApplicationChrome } from './components/applicationChrome';
+import type { TutorController } from './components/tutorController';
 import { AppSidebar } from './components/AppSidebar';
 import { BottomNav } from './components/BottomNav';
 import { AuthModal } from './components/AuthModal';
@@ -91,6 +92,7 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
   const FooterComponent = v11Chrome?.Footer ?? React.Fragment;
   const QuestsPage = v11Chrome?.Quests;
   const LearningPage = v11Chrome?.Learning;
+  const TutorPage = v11Chrome?.Tutor;
   const auth = useAuth();
   const [lang, setLang] = useState<Language>(() => resolveStoredLanguage(localStorage.getItem('lang')));
 
@@ -362,7 +364,7 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
       <div className="eq-app__body">
         <SidebarComponent {...(v11Chrome ? { authenticated: Boolean(auth.user) } : {})} activeTab={activeTab} language={lang} onSelectTab={setActiveTab} showAdmin={adminAccess === 'allowed'} />
         <div className="eq-app__column">
-      <main id={v11Chrome ? "v11-main" : undefined} tabIndex={v11Chrome ? -1 : undefined} className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}${v11Chrome?.Dashboard && activeTab === 'home' ? ' v11-dashboard-main' : ''}${(QuestsPage && activeTab === 'quests') || (LearningPage && activeTab === 'roadmap') ? ' v12-page-main' : ''}`}>
+      <main id={v11Chrome ? "v11-main" : undefined} tabIndex={v11Chrome ? -1 : undefined} className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}${v11Chrome?.Dashboard && activeTab === 'home' ? ' v11-dashboard-main' : ''}${(QuestsPage && activeTab === 'quests') || (LearningPage && activeTab === 'roadmap') ? ' v12-page-main' : ''}${TutorPage && activeTab === 'ai' ? ' v12-tutor-main' : ''}`}>
         {/* User Profile Stats Header Bar (Incorporating exact design from screenshot) */}
         {activeTab !== 'profile' && activeTab !== 'home' && activeTab !== 'messages' && activeTab !== 'ai' && !(QuestsPage && activeTab === 'quests') && !(LearningPage && activeTab === 'roadmap') && (
           <div className="eq-context-stats">
@@ -504,6 +506,7 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
             imageContext={aiImages}
             onClearImageContext={() => setAiImages([])}
             onSelectImageContext={setAiImages}
+            {...(TutorPage ? { renderV12: (controller: TutorController) => <TutorPage controller={controller} onNavigate={handleNavigateToQuest} onRequireAuth={() => setIsAuthOpen(true)} /> } : {})}
           />
         )}
 
