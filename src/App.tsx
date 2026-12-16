@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useState, useEffect, useRef, useCallback } from 
 import { UserProfile, Language, Quest, CanonicalUser } from './types';
 import { TRANSLATIONS, QUESTS } from './data';
 import { Header } from './components/Header';
+import type { ApplicationChrome } from './components/applicationChrome';
 import { AppSidebar } from './components/AppSidebar';
 import { BottomNav } from './components/BottomNav';
 import { AuthModal } from './components/AuthModal';
@@ -81,7 +82,13 @@ function mapQuestDefinitions(definitions: QuestStateResponse['quests']): Record<
   }]));
 }
 
-export default function App() {
+export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
+  // A DEV-only presentation adapter. Legacy / has no chrome and retains its original tree.
+  const v11Chrome = import.meta.env?.DEV ? chrome : undefined;
+  const HeaderComponent = v11Chrome?.Header ?? Header;
+  const SidebarComponent = v11Chrome?.Sidebar ?? AppSidebar;
+  const BottomNavComponent = v11Chrome?.BottomNav ?? BottomNav;
+  const FooterComponent = v11Chrome?.Footer ?? React.Fragment;
   const auth = useAuth();
   const [lang, setLang] = useState<Language>(() => resolveStoredLanguage(localStorage.getItem('lang')));
 
@@ -336,9 +343,9 @@ export default function App() {
   };
 
   return (
-    <div className="eq-app">
+    <div className={v11Chrome ? "eq-app v11-shell" : "eq-app"}>
       {/* Top Header */}
-      <Header
+      <HeaderComponent
         user={user}
         lang={lang}
         onSetLang={setLang}
@@ -346,13 +353,14 @@ export default function App() {
         onSelectTab={setActiveTab}
         onOpenProfile={() => auth.user ? setActiveTab('profile') : setIsAuthOpen(true)}
         authenticated={Boolean(auth.user)}
+        {...(v11Chrome ? { authLoading: auth.loading, accountLoading } : {})}
         onOpenFeedback={() => setFeedbackOpen(true)}
       />
 
       <div className="eq-app__body">
-        <AppSidebar activeTab={activeTab} language={lang} onSelectTab={setActiveTab} showAdmin={adminAccess === 'allowed'} />
+        <SidebarComponent {...(v11Chrome ? { authenticated: Boolean(auth.user) } : {})} activeTab={activeTab} language={lang} onSelectTab={setActiveTab} showAdmin={adminAccess === 'allowed'} />
         <div className="eq-app__column">
-      <main className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}`}>
+      <main id={v11Chrome ? "v11-main" : undefined} tabIndex={v11Chrome ? -1 : undefined} className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}${v11Chrome?.Dashboard && activeTab === 'home' ? ' v11-dashboard-main' : ''}`}>
         {/* User Profile Stats Header Bar (Incorporating exact design from screenshot) */}
         {activeTab !== 'profile' && activeTab !== 'home' && activeTab !== 'messages' && activeTab !== 'ai' && (
           <div className="eq-context-stats">
@@ -363,7 +371,12 @@ export default function App() {
         )}
 
         {/* Tab Content Routing */}
-        {activeTab === 'home' && (
+        {activeTab === 'home' && (v11Chrome?.Dashboard ? <v11Chrome.Dashboard
+          user={user} lang={lang} authenticated={Boolean(auth.user)} userId={auth.user?.id ?? null} authLoading={auth.loading}
+          account={account} accountLoading={accountLoading} gamification={gamification} gamificationStatus={gamificationStatus} quests={quests}
+          betaParticipant={betaParticipant} betaStatus={betaParticipantStatus} betaCompleting={betaCompleting}
+          onNavigate={handleNavigateToQuest} onRequireAuth={() => setIsAuthOpen(true)} onRetryOnboarding={() => void loadBetaParticipant()} onCompleteOnboarding={() => void completeOnboarding()}
+        /> : (
           <div className="space-y-4 sm:space-y-6 animate-fade-in">
             {auth.user && gamification && <GamificationPanel state={gamification} language={lang} onNavigate={setActiveTab} />}
             {auth.user && !gamification && gamificationStatus === 'loading' && <LoadingState label={lang === 'ru' ? 'Загружаем инженерный прогресс…' : lang === 'kk' ? 'Инженерлік прогресс жүктелуде…' : 'Loading engineering progress…'} />}
@@ -450,7 +463,7 @@ export default function App() {
               </div>
             </div>
           </div>
-        )}
+        ))}
 
         <Suspense fallback={<LoadingState label={featureLoadingLabel} />}>
         {activeTab === 'quests' && (
@@ -546,6 +559,7 @@ export default function App() {
 
       </main>
 
+      <FooterComponent>
       <footer className={`eq-footer${activeTab === 'ai' ? ' eq-footer--workspace' : ''}`}>
         <div className="eq-footer__inner">
           <p className="eq-footer__product">© 2026 Engineerus Quest • AI Learning Platform for Kazakhstan Engineering Students</p>
@@ -562,10 +576,11 @@ export default function App() {
           </div>
         </div>
       </footer>
+      </FooterComponent>
         </div>
       </div>
 
-      <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} lang={lang} showAdmin={adminAccess === 'allowed'} />
+      <BottomNavComponent {...(v11Chrome ? { authenticated: Boolean(auth.user) } : {})} activeTab={activeTab} onSelectTab={setActiveTab} lang={lang} showAdmin={adminAccess === 'allowed'} />
 
       {/* Modals */}
       <AuthModal

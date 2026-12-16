@@ -1,4 +1,16 @@
 @import "tailwindcss";
+/* Keep the isolated P0 catalog out of Tailwind's production utility scan. */
+@source not "./design/v11";
+@source not "../p0-preview.html";
+@source not "../p1-preview.html";
+@source not "../tests/v11-shell.test.ts";
+@source not "../tests/dashboard-v11.test.ts";
+@source not "../tests/dashboard-v11-polish.test.ts";
+@source not "../docs/design/v11-dashboard-polish.md";
+@source not "../docs/design/v11-dashboard.md";
+@source not "../docs/design/v11-p1.md";
+@source not "../tests/design-foundation-v11.test.ts";
+@source not "../docs/design/v11-foundation.md";
 
 :root {
   color-scheme: light;
