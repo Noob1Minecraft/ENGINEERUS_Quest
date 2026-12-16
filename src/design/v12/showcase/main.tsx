@@ -43,4 +43,7 @@ function ShowcaseApp() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode><ShowcaseApp /></React.StrictMode>);
+// Reuse the root when Vite hot-reloads this entry module.
+const container = document.getElementById('root')! as HTMLElement & { __v12Root?: ReturnType<typeof createRoot> };
+container.__v12Root ??= createRoot(container);
+container.__v12Root.render(<React.StrictMode><ShowcaseApp /></React.StrictMode>);

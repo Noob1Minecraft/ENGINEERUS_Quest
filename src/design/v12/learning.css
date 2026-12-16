@@ -202,7 +202,8 @@
 .v12-quest--completed .v12-quest__status { color: var(--v12-success); }
 
 /* ============================================================== Diagram */
-/* Text is sized in diagram units (15) so it stays >= 12 px when a 360-unit drawing renders >= 290 px wide. */
+/* Text is 15 diagram units, but never renders below 12.5 px: EngDiagram sets --v12-diagram-scale (rendered/viewBox width). */
+.v12-diagram text { font-size: max(var(--_fs, 15px), calc(12.5px / var(--v12-diagram-scale, 1))); }
 .v12-diagram { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--v12-font-sans); }
 .v12-diagram__beam { stroke: var(--v12-text); }
 .v12-diagram__support path, .v12-diagram__support circle { fill: var(--v12-surface); stroke: var(--v12-text); stroke-width: 1.75; }
@@ -214,13 +215,13 @@
 .v12-diagram__arrowhead--accent { fill: var(--v12-accent); }
 .v12-diagram__arrowhead--reaction { fill: var(--v12-ai-solid); }
 
-.v12-diagram__force-label { fill: var(--v12-accent-text); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.v12-diagram__force-label { fill: var(--v12-accent-text); --_fs: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .v12-diagram__force--reaction .v12-diagram__force-label { fill: var(--v12-ai); }
 .v12-diagram__dimension line { stroke: var(--v12-text-tertiary); stroke-width: 1; }
-.v12-diagram__dimension-label { fill: var(--v12-text-secondary); font-size: 15px; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--v12-surface); stroke-width: 4px; stroke-linejoin: round; }
+.v12-diagram__dimension-label { fill: var(--v12-text-secondary); --_fs: 15px; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--v12-surface); stroke-width: 4px; stroke-linejoin: round; }
 .v12-diagram__axes line { stroke: var(--v12-text-secondary); stroke-width: 1.25; }
 .v12-diagram__origin { fill: var(--v12-text-secondary); }
-.v12-diagram__axis-label { fill: var(--v12-text-secondary); font-size: 15px; font-style: italic; }
-.v12-diagram__label { fill: var(--v12-text); font-size: 15px; font-weight: 600; }
-.v12-diagram__label--muted { fill: var(--v12-text-tertiary); font-weight: 400; font-size: 15px; }
+.v12-diagram__axis-label { fill: var(--v12-text-secondary); --_fs: 15px; font-style: italic; }
+.v12-diagram__label { fill: var(--v12-text); --_fs: 15px; font-weight: 600; }
+.v12-diagram__label--muted { fill: var(--v12-text-tertiary); font-weight: 400; --_fs: 15px; }
 

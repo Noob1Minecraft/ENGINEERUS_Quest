@@ -973,3 +973,24 @@ button.v12-steps__button:hover .v12-steps__label { color: var(--v12-accent-text)
 .v12-brand-mark__text { display: grid; min-width: 0; line-height: 1.15; }
 .v12-brand-mark__name { overflow: hidden; font-size: var(--v12-text-body); font-weight: var(--v12-weight-strong); letter-spacing: var(--v12-tracking-snug); text-overflow: ellipsis; white-space: nowrap; }
 .v12-brand-mark__subtitle { overflow: hidden; color: var(--v12-text-tertiary); font-size: var(--v12-text-caption); text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===================================================== Touch (coarse) */
+/*
+ * On touch screens every interactive control is at least 44 × 44 px
+ * (--v12-target-min). base.css raises the control-size tokens; the rules
+ * below cover controls whose height is not token-driven.
+ * Exception: links inside running text (WCAG 2.5.8 inline exception).
+ */
+@media (pointer: coarse) {
+  .v12-tab { height: var(--v12-target-min); }
+  .v12-segmented .v12-segment { height: auto; min-height: var(--v12-target-min); }
+  .v12-segmented { padding: 2px; }
+  .v12-segment { min-width: var(--v12-target-min); }
+  .v12-breadcrumbs__item :is(a, button) { display: inline-flex; align-items: center; justify-content: center; min-width: var(--v12-target-min); min-height: var(--v12-target-min); margin: 0; }
+  .v12-toast__action { height: var(--v12-target-min); }
+  .v12-menu__item { min-height: var(--v12-target-min); }
+  .v12-nav-item { min-height: var(--v12-target-min); }
+  button.v12-steps__button { min-height: var(--v12-target-min); }
+  .v12-error-state__details summary { display: inline-flex; align-items: center; min-height: var(--v12-target-min); }
+  .v12-icon-button, .v12-button { min-width: var(--v12-target-min); }
+}

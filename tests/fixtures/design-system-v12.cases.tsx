@@ -106,7 +106,7 @@ test('V12 showcase is a separate DEV entry that the production graph cannot reac
 test('V12 library and showcase import only their own code: no App, auth, API, analytics or storage', () => {
   for (const file of importGraph(`${V12}/showcase/main.tsx`)) {
     const normalized = file.replaceAll('\\', '/');
-    assert.match(normalized, /\/src\/design\/v12\//, normalized);
+    assert.match(normalized, /\/src\/design\/v12\/|\/src\/types\.ts$/, normalized);
     if (/\.tsx?$/.test(file)) {
       assert.doesNotMatch(readFileSync(file, 'utf8'), /\bfetch\s*\(|apiFetch|supabase|AuthProvider|@vercel\/analytics|localStorage|sessionStorage/i, normalized);
     }

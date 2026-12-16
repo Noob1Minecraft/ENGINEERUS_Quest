@@ -22,7 +22,6 @@
 
 /* ------------------------------------------------------------ scoped root */
 .v12-root {
-  min-height: 100%;
   background: var(--v12-canvas);
   color: var(--v12-text);
   font-family: var(--v12-font-sans);
@@ -189,7 +188,7 @@
 /* ------------------------------------------------------ input modalities */
 @media (pointer: coarse) {
   [data-eq-v12] {
-    --v12-control-sm: 40px;
+    --v12-control-sm: 44px;
     --v12-control-md: 44px;
     --v12-control-lg: 48px;
   }

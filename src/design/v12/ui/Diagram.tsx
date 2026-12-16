@@ -6,6 +6,10 @@ import { cx } from './utils';
  * of the parent <EngDiagram viewBox>. Strokes do not scale with the drawing
  * (vector-effect), colours come from theme tokens via CSS classes, and text
  * uses tabular numerals. These draw; they do not compute mechanics.
+ *
+ * Labels keep a readable size however small the drawing gets: EngDiagram
+ * measures its rendered scale (rendered width / viewBox width) and exposes it
+ * as --v12-diagram-scale; learning.css sizes text as max(15 units, 12.5 px / scale).
  */
 
 export type EngDiagramProps = {
@@ -20,8 +24,23 @@ export type EngDiagramProps = {
 
 export function EngDiagram({ width, height, title, description, children, className }: EngDiagramProps) {
   const id = React.useId();
+  const ref = React.useRef<SVGSVGElement>(null);
+  React.useLayoutEffect(() => {
+    const svg = ref.current;
+    if (!svg) return;
+    const update = () => {
+      const rendered = svg.getBoundingClientRect().width;
+      if (rendered > 0) svg.style.setProperty('--v12-diagram-scale', (rendered / width).toFixed(4));
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, [width]);
   return (
     <svg
+      ref={ref}
       className={cx('v12-diagram', className)}
       viewBox={`0 0 ${width} ${height}`}
       role="img"

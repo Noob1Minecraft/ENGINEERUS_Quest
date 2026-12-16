@@ -301,3 +301,19 @@
   .sc-steps-demo__controls > * { flex: 1; }
   .sc-theme-preview { padding: var(--v12-space-4); }
 }
+
+@media (pointer: coarse) {
+  .sc-toc .v12-nav-item { min-height: var(--v12-target-min); }
+  .sc-command { min-height: var(--v12-target-min); }
+}
+
+/* Tutor hints stay reachable while working on the problem (mobile). */
+@media (max-width: 1023px) {
+  .sc-hints-trigger {
+    position: sticky;
+    z-index: 2;
+    bottom: calc(var(--v12-space-4) + env(safe-area-inset-bottom));
+    justify-self: end;
+    box-shadow: var(--v12-shadow-md);
+  }
+}
