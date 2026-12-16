@@ -7,6 +7,9 @@ import '../components.css';
 import '../learning.css';
 import './shell.css';
 import '../dashboard/dashboard.css';
+import './pages.css';
+import '../quests/quests.css';
+import '../learning/learning-page.css';
 
 // DEV-only, localhost-only entry for the V12 shell. Production builds and the
 // default "/" entry never import it; App is unchanged and owns all behaviour.
@@ -20,7 +23,10 @@ async function start() {
     const language = params.get('lang');
     // Existing localhost-only QA fixtures (synthetic data, blocked external network).
     await (await import('../../v11/shell/qaFixtures')).installQaFixtures(fixture, language === 'kk' || language === 'en' ? language : 'ru');
-    if (params.get('progress') === '1') (await import('./v12Fixtures')).installProgressFixture();
+    const overlays = await import('./v12Fixtures');
+    if (params.get('progress') === '1') overlays.installProgressFixture();
+    const questMode = params.get('quests');
+    if (questMode && ['progress', 'done', 'empty', 'claimfail'].includes(questMode)) overlays.installQuestFixture(questMode);
   }
   // ?theme= overrides the stored preference for this page view only (nothing is written).
   const theme = params.get('theme');

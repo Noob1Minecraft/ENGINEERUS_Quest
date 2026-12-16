@@ -22,6 +22,9 @@
 @source not "../v12-app-preview.html";
 @source not "../tests/v12-shell.test.ts";
 @source not "../tests/fixtures/v12-shell.cases.tsx";
+@source not "../tests/v12-pages.test.ts";
+@source not "../tests/fixtures/v12-pages.cases.tsx";
+@source not "../docs/design/v12-phase3.md";
 
 :root {
   color-scheme: light;

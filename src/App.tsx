@@ -89,6 +89,8 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
   const SidebarComponent = v11Chrome?.Sidebar ?? AppSidebar;
   const BottomNavComponent = v11Chrome?.BottomNav ?? BottomNav;
   const FooterComponent = v11Chrome?.Footer ?? React.Fragment;
+  const QuestsPage = v11Chrome?.Quests;
+  const LearningPage = v11Chrome?.Learning;
   const auth = useAuth();
   const [lang, setLang] = useState<Language>(() => resolveStoredLanguage(localStorage.getItem('lang')));
 
@@ -360,9 +362,9 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
       <div className="eq-app__body">
         <SidebarComponent {...(v11Chrome ? { authenticated: Boolean(auth.user) } : {})} activeTab={activeTab} language={lang} onSelectTab={setActiveTab} showAdmin={adminAccess === 'allowed'} />
         <div className="eq-app__column">
-      <main id={v11Chrome ? "v11-main" : undefined} tabIndex={v11Chrome ? -1 : undefined} className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}${v11Chrome?.Dashboard && activeTab === 'home' ? ' v11-dashboard-main' : ''}`}>
+      <main id={v11Chrome ? "v11-main" : undefined} tabIndex={v11Chrome ? -1 : undefined} className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}${v11Chrome?.Dashboard && activeTab === 'home' ? ' v11-dashboard-main' : ''}${(QuestsPage && activeTab === 'quests') || (LearningPage && activeTab === 'roadmap') ? ' v12-page-main' : ''}`}>
         {/* User Profile Stats Header Bar (Incorporating exact design from screenshot) */}
-        {activeTab !== 'profile' && activeTab !== 'home' && activeTab !== 'messages' && activeTab !== 'ai' && (
+        {activeTab !== 'profile' && activeTab !== 'home' && activeTab !== 'messages' && activeTab !== 'ai' && !(QuestsPage && activeTab === 'quests') && !(LearningPage && activeTab === 'roadmap') && (
           <div className="eq-context-stats">
             <Suspense fallback={<LoadingState label={featureLoadingLabel} />}>
               <ProfileStats user={user} lang={lang} onNavigateToQuest={handleNavigateToQuest} />
@@ -466,7 +468,14 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
         ))}
 
         <Suspense fallback={<LoadingState label={featureLoadingLabel} />}>
-        {activeTab === 'quests' && (
+        {activeTab === 'quests' && QuestsPage && (
+          <QuestsPage
+            user={user} lang={lang} authenticated={Boolean(auth.user)} authLoading={auth.loading} accountLoading={accountLoading} account={account}
+            quests={quests} gamification={gamification} gamificationStatus={gamificationStatus}
+            onCompleteQuest={handleCompleteQuest} onNavigate={handleNavigateToQuest} onRequireAuth={() => setIsAuthOpen(true)}
+          />
+        )}
+        {activeTab === 'quests' && !QuestsPage && (
           <QuestsTab
             user={user}
             quests={quests}
@@ -498,9 +507,9 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
           />
         )}
 
-        {activeTab === 'roadmap' && (
-          <RoadmapBooksTab lang={lang} />
-        )}
+        {activeTab === 'roadmap' && (LearningPage
+          ? <LearningPage lang={lang} onNavigate={handleNavigateToQuest} />
+          : <RoadmapBooksTab lang={lang} />)}
 
         {activeTab === 'profile' && (
           <ProfileTab

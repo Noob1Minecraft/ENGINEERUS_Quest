@@ -12,12 +12,22 @@ export type DashboardChromeProps = {
  betaParticipant: BetaParticipant | null; betaStatus: 'idle'|'loading'|'ready'|'error'; betaCompleting: boolean;
  onNavigate: (tab:string,module?:string)=>void; onRequireAuth:()=>void; onRetryOnboarding:()=>void; onCompleteOnboarding:()=>void;
 };
+/** V12 Quests page: existing quest catalogue, account progress, gamification and the existing claim/navigation handlers. */
+export type QuestsChromeProps = {
+ user: UserProfile; lang: Language; authenticated: boolean; authLoading: boolean; accountLoading: boolean; account: CanonicalUser | null;
+ quests: Record<string, Quest>; gamification: GamificationState | null; gamificationStatus: 'idle'|'loading'|'ready'|'error';
+ onCompleteQuest: (questId: string) => Promise<void>; onNavigate: (tab: string, module?: string) => void; onRequireAuth: () => void;
+};
+/** V12 Learning & books page: static roadmap and verified book list; navigation only. */
+export type LearningChromeProps = { lang: Language; onNavigate: (tab: string, module?: string) => void };
 // Presentation slots only: no routes, auth decisions, data fetching or module state.
 export type ChromeHeaderProps = ComponentProps<typeof Header> & { authLoading?: boolean; accountLoading?: boolean };
 export type ChromeSidebarProps = ComponentProps<typeof AppSidebar> & { authenticated?: boolean };
 export type ChromeBottomNavProps = ComponentProps<typeof BottomNav> & { authenticated?: boolean };
 export type ApplicationChrome = {
   Dashboard?: ComponentType<DashboardChromeProps>;
+  Quests?: ComponentType<QuestsChromeProps>;
+  Learning?: ComponentType<LearningChromeProps>;
   Header: ComponentType<ChromeHeaderProps>;
   Sidebar: ComponentType<ChromeSidebarProps>;
   BottomNav: ComponentType<ChromeBottomNavProps>;

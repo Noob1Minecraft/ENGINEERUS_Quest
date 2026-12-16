@@ -15,3 +15,4 @@ export { BrandLogo, BrandMark } from './Brand';
 export { ThemeRoot, parseTheme, type V12Theme } from './Theme';
 export { Formula, parseDecimal, AnswerInput, AnswerFeedback, SolutionStep, SolutionSteps, TutorHintPanel, QuestCard, type FeedbackKind, type SolutionStepState, type TutorHint, type QuestStatus } from './Learning';
 export { EngDiagram, Beam, PinnedSupport, RollerSupport, PointLoad, DimensionLine, Axes, DiagramLabel } from './Diagram';
+export { ChipGroup, type ChipOption } from './ChipGroup';

@@ -197,7 +197,9 @@ test('touch: coarse pointers raise every control token and non-token control to 
   const coarse = base.slice(base.indexOf('@media (pointer: coarse)'));
   for (const token of ['--v12-control-sm: 44px', '--v12-control-md: 44px', '--v12-control-lg: 48px']) assert.ok(coarse.includes(token), token);
   const css = read('src/design/v12/components.css');
-  const block = css.slice(css.lastIndexOf('@media (pointer: coarse)'));
+  const start = css.indexOf('Touch (coarse)');
+  assert.ok(start > 0, 'touch section present');
+  const block = css.slice(start, css.indexOf('\n}\n', start) + 2);
   for (const selector of ['.v12-tab {', '.v12-segmented .v12-segment', '.v12-breadcrumbs__item :is(a, button)', '.v12-toast__action', '.v12-menu__item', '.v12-nav-item', 'button.v12-steps__button', '.v12-error-state__details summary']) {
     assert.ok(block.includes(selector), selector);
   }

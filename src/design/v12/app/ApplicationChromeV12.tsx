@@ -2,6 +2,8 @@ import React, { useMemo } from 'react';
 import App from '../../../App';
 import type { ApplicationChrome } from '../../../components/applicationChrome';
 import { DashboardV12 } from '../dashboard/DashboardV12';
+import { LearningV12 } from '../learning/LearningV12';
+import { QuestsV12 } from '../quests/QuestsV12';
 import { ShellProvider, useShell } from './ShellContext';
 import { BottomNavV12, FooterV12, HeaderV12, SidebarV12 } from './ShellV12';
 
@@ -15,6 +17,8 @@ function Bridge() {
   const { theme } = useShell();
   const chrome = useMemo<ApplicationChrome>(() => ({
     Dashboard: DashboardV12,
+    Quests: QuestsV12,
+    Learning: LearningV12,
     Header: HeaderV12,
     Sidebar: SidebarV12,
     BottomNav: BottomNavV12,

@@ -994,3 +994,27 @@ button.v12-steps__button:hover .v12-steps__label { color: var(--v12-accent-text)
   .v12-error-state__details summary { display: inline-flex; align-items: center; min-height: var(--v12-target-min); }
   .v12-icon-button, .v12-button { min-width: var(--v12-target-min); }
 }
+
+/* ============================================================ ChipGroup */
+.v12-chips { display: flex; flex-wrap: wrap; gap: var(--v12-space-2); }
+.v12-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--v12-space-1-5);
+  min-height: var(--v12-control-sm);
+  padding: 0 var(--v12-space-3);
+  border: var(--v12-border-width) solid var(--v12-border-boundary);
+  border-radius: var(--v12-radius-full);
+  background: var(--v12-surface);
+  color: var(--v12-text-secondary);
+  font-size: var(--v12-text-label);
+  font-weight: var(--v12-weight-strong);
+  cursor: pointer;
+  transition: background-color var(--v12-duration-fast) var(--v12-ease-out), border-color var(--v12-duration-fast) var(--v12-ease-out), color var(--v12-duration-fast) var(--v12-ease-out);
+}
+.v12-chip:hover { border-color: var(--v12-text-tertiary); color: var(--v12-text); }
+.v12-chip[aria-checked="true"] { border-color: var(--v12-accent); background: var(--v12-accent-subtle); color: var(--v12-accent-text); }
+.v12-chip__check { width: 14px; height: 14px; stroke-width: 3; }
+.v12-chip__count { min-width: 20px; padding: 0 var(--v12-space-1-5); border-radius: var(--v12-radius-full); background: var(--v12-surface-sunken); color: var(--v12-text-secondary); font-size: var(--v12-text-caption); line-height: 18px; text-align: center; }
+.v12-chip[aria-checked="true"] .v12-chip__count { background: var(--v12-surface); color: var(--v12-accent-text); }
+@media (pointer: coarse) { .v12-chip { min-height: var(--v12-target-min); } }
