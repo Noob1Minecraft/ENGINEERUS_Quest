@@ -36,7 +36,8 @@ test('route map: every registry destination is in the sidebar, More and the comm
     assert.ok(where.sidebar && where.moreMenu && where.commandMenu, id);
   }
   for (const id of MOBILE_PRIMARY) assert.ok(registry.includes(id), `mobile tab ${id} is a real destination`);
-  assert.deepEqual([...MOBILE_PRIMARY], ['home', 'roadmap', 'ai', 'quests']);
+  assert.deepEqual([...MOBILE_PRIMARY], ['home', 'quests', 'ai']);
+  assert.ok(!isMobilePrimary('roadmap'), 'Learning & books lives in More, the sidebar and the command menu');
   assert.ok(isMobilePrimary('ai') && !isMobilePrimary('messages'));
   for (const lang of ['ru', 'kk', 'en'] as const) {
     for (const id of [...MOBILE_PRIMARY, 'more'] as const) assert.ok(MOBILE_LABELS[lang][id], `${lang} ${id}`);
@@ -69,13 +70,26 @@ test('sidebar renders all authorized destinations with the current page marked',
   assert.equal(guest.querySelectorAll('.v12-nav-item').length, 10, 'no admin for guests even with showAdmin');
 });
 
-test('mobile bar has Home · Learn · Tutor · Quests · More; More is active on secondary pages', () => {
+test('mobile bar has exactly four tabs: Home · Quests · Tutor · More; More is active on secondary pages', () => {
   const doc = shell(<BottomNavV12 activeTab="messages" onSelectTab={noop} lang="ru" showAdmin={false} authenticated />);
   const items = [...doc.querySelectorAll('.v12-bottom__item')];
-  assert.deepEqual(items.map(item => item.textContent), ['Главная', 'Обучение', 'Тьютор', 'Квесты', 'Ещё']);
+  assert.deepEqual(items.map(item => item.textContent), ['Главная', 'Квесты', 'Тьютор', 'Ещё']);
   assert.equal(doc.querySelectorAll('.v12-bottom__item[aria-current="page"]').length, 0);
-  assert.equal(items[4].getAttribute('aria-haspopup'), 'dialog');
-  assert.ok(items[4].hasAttribute('data-active'));
+  assert.equal(items[3].getAttribute('aria-haspopup'), 'dialog');
+  assert.ok(items[3].hasAttribute('data-active'));
+  for (const lang of ['ru', 'kk', 'en'] as const) {
+    const bar = shell(<BottomNavV12 activeTab="home" onSelectTab={noop} lang={lang} showAdmin={false} authenticated />);
+    assert.equal(bar.querySelectorAll('.v12-bottom__item').length, 4, lang);
+  }
+  const onRoadmap = shell(<BottomNavV12 activeTab="roadmap" onSelectTab={noop} lang="en" showAdmin={false} authenticated />);
+  assert.ok(onRoadmap.querySelector('.v12-bottom__item[data-active]'), 'Learning & books marks More active');
+  // Mobile reachability: 3 tabs + More sheet must cover every destination the user may see.
+  const sheet = shell(<BottomNavV12 activeTab="home" onSelectTab={noop} lang="en" showAdmin authenticated />);
+  const inMore = [...sheet.querySelectorAll('.v12-more .v12-nav-item')].map(item => item.textContent);
+  assert.equal(inMore.length, 11, 'More lists all 11 destinations for an admin');
+  assert.ok(inMore.includes('Learning & books'));
+  const guestSheet = shell(<BottomNavV12 activeTab="home" onSelectTab={noop} lang="ru" showAdmin authenticated={false} />);
+  assert.equal(guestSheet.querySelectorAll('.v12-more .v12-nav-item').length, 10, 'no Administration for guests');
   const onTutor = shell(<BottomNavV12 activeTab="ai" onSelectTab={noop} lang="en" showAdmin={false} authenticated />);
   assert.equal(onTutor.querySelector('.v12-bottom__item[aria-current="page"]')?.textContent, 'Tutor');
   assert.ok(!onTutor.querySelector('.v12-bottom__item[data-active]'));
@@ -235,4 +249,15 @@ test('V12 app preview is DEV-only and unreachable from the production entry', ()
   assert.doesNotMatch(read('index.html'), /v12/);
   assert.doesNotMatch(read('src/main.tsx'), /design\/v12|ApplicationChromeV12/);
   assert.doesNotMatch(preview, /localStorage\.setItem/, 'URL theme is not persisted');
+});
+
+test('Dialog is driven by its open prop: Escape, close button and backdrop request close synchronously', () => {
+  // Regression: the native "close" event can arrive late on a busy page; relying on it
+  // left the More sheet in a stale "open" state so the next tap did nothing.
+  const source = read('src/design/v12/ui/Dialog.tsx');
+  assert.match(source, /onCancel=\{event => \{\s*\/\/[^\n]*\n\s*event\.preventDefault\(\);\s*requestClose\(\);/);
+  assert.match(source, /if \(dismissOnBackdrop && event\.target === event\.currentTarget\) requestClose\(\);/);
+  assert.match(source, /onClick=\{requestClose\}/);
+  assert.doesNotMatch(source, /ref\.current\?\.close\(\)|currentTarget\.close\(\)/, 'no direct native close from UI events');
+  assert.match(source, /if \(!dialog\.open && openRef\.current\) onCloseRef\.current\(\);/, 'close event is only a fallback');
 });

@@ -21,40 +21,57 @@ export type DialogProps = {
 
 /**
  * Modal built on the native <dialog> element: the browser provides the top
- * layer, inert background, Escape handling and initial focus. We add focus
- * restoration, scroll locking and backdrop dismissal.
+ * layer, inert background and initial focus. The `open` prop is the single
+ * source of truth: Escape, the close button and the backdrop call onClose
+ * synchronously, and the effect below opens/closes the element, locks scroll
+ * and restores focus. The native "close" event is dispatched asynchronously
+ * (it can arrive late when the page is busy), so it is used only as a
+ * fallback for closes that bypass onClose.
  */
 export function Dialog({ open, onClose, title, description, children, footer, closeLabel, size = 'md', variant = 'dialog', dismissOnBackdrop = true, className }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const shown = useRef(false);
   const baseId = useId();
   const titleId = `${baseId}-title`;
   const descriptionId = description ? `${baseId}-description` : undefined;
+  const requestClose = () => onCloseRef.current();
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) {
-      returnFocus.current = document.activeElement as HTMLElement | null;
-      if (typeof dialog.showModal === 'function') dialog.showModal();
-      else dialog.setAttribute('open', '');
+    if (open) {
+      if (!dialog.open) {
+        if (!shown.current) returnFocus.current = document.activeElement as HTMLElement | null;
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', '');
+      }
+      shown.current = true;
       document.documentElement.classList.add('v12-scroll-locked');
+      return;
     }
-    if (!open && dialog.open) dialog.close();
+    if (dialog.open) {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+    }
+    if (shown.current) {
+      shown.current = false;
+      document.documentElement.classList.remove('v12-scroll-locked');
+      const target = returnFocus.current;
+      returnFocus.current = null;
+      if (target?.isConnected) target.focus({ preventScroll: true });
+    }
   }, [open]);
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    const handleClose = () => {
-      document.documentElement.classList.remove('v12-scroll-locked');
-      const target = returnFocus.current;
-      returnFocus.current = null;
-      if (target?.isConnected) target.focus({ preventScroll: true });
-      onCloseRef.current();
-    };
+    // Fallback: something closed the element directly while the prop still says open.
+    const handleClose = () => { if (!dialog.open && openRef.current) onCloseRef.current(); };
     dialog.addEventListener('close', handleClose);
     return () => {
       dialog.removeEventListener('close', handleClose);
@@ -68,9 +85,14 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
       className={cx('v12-dialog', `v12-dialog--${variant}`, `v12-dialog--${size}`, className)}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
+      onCancel={event => {
+        // Escape: keep the element open until the parent's state says otherwise.
+        event.preventDefault();
+        requestClose();
+      }}
       onClick={event => {
         // Clicks on the ::backdrop are reported on the dialog element itself.
-        if (dismissOnBackdrop && event.target === event.currentTarget) event.currentTarget.close();
+        if (dismissOnBackdrop && event.target === event.currentTarget) requestClose();
       }}
     >
       <div className="v12-dialog__frame">
@@ -79,7 +101,7 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
             <h2 id={titleId} className="v12-dialog__title">{title}</h2>
             {description && <p id={descriptionId} className="v12-dialog__description">{description}</p>}
           </div>
-          <IconButton label={closeLabel} icon={<X />} size="sm" onClick={() => ref.current?.close()} />
+          <IconButton label={closeLabel} icon={<X />} size="sm" onClick={requestClose} />
         </header>
         {children && <div className="v12-dialog__body">{children}</div>}
         {footer && <footer className="v12-dialog__footer">{footer}</footer>}

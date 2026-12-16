@@ -18,7 +18,7 @@ The synthetic Supabase settings exist only in that PowerShell session; `.env` is
 
 ## What changed
 
-- **Route map:** `docs/design/v12-route-map.md` and `src/design/v12/app/routeMap.ts`. All 11 destinations, the `/admin` rule and five Tutor modes are mapped; the mobile bar has 5 slots: Home · Learn · Tutor · Quests · More.
+- **Route map:** `docs/design/v12-route-map.md` and `src/design/v12/app/routeMap.ts`. All 11 destinations, the `/admin` rule and five Tutor modes are mapped. The mobile bar has exactly four tabs, Home · Quests · Tutor · More, as approved; Learning & books is in the sidebar, More and the command menu.
 - **Shell** (`src/design/v12/app/`):
   - Header: brand, location ("group / page"), demo disclosure, language menu, theme, feedback, account.
   - Sidebar from the registry, with a search field.

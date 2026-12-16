@@ -6,15 +6,15 @@
 import { APP_NAVIGATION_GROUPS, type AppNavigationGroup } from '../../../components/appNavigation';
 import type { Language } from '../../../types';
 
-/** Mobile tab bar, in order. The fifth slot is always "More". Remove 'roadmap' to return to four tabs. */
-export const MOBILE_PRIMARY = ['home', 'roadmap', 'ai', 'quests'] as const;
+/** Mobile tab bar, in order (owner-approved): Home · Quests · Tutor, then "More" as the fourth slot. */
+export const MOBILE_PRIMARY = ['home', 'quests', 'ai'] as const;
 export type MobilePrimaryId = (typeof MOBILE_PRIMARY)[number];
 
 /** Short labels for the mobile tab bar only; desktop and menus use the registry names. */
 export const MOBILE_LABELS: Record<Language, Record<MobilePrimaryId | 'more', string>> = {
-  ru: { home: 'Главная', roadmap: 'Обучение', ai: 'Тьютор', quests: 'Квесты', more: 'Ещё' },
-  kk: { home: 'Басты бет', roadmap: 'Оқу', ai: 'Тьютор', quests: 'Квесттер', more: 'Тағы' },
-  en: { home: 'Home', roadmap: 'Learn', ai: 'Tutor', quests: 'Quests', more: 'More' },
+  ru: { home: 'Главная', quests: 'Квесты', ai: 'Тьютор', more: 'Ещё' },
+  kk: { home: 'Басты бет', quests: 'Квесттер', ai: 'Тьютор', more: 'Тағы' },
+  en: { home: 'Home', quests: 'Quests', ai: 'Tutor', more: 'More' },
 };
 
 /** AI Tutor modes reachable through the existing onNavigate('ai', module) handler. */

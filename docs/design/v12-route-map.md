@@ -12,10 +12,10 @@ Source of truth in code: `src/design/v12/app/routeMap.ts`. `tests/fixtures/v12-s
 
 | ID | Name (RU / KK / EN) | Registry group | Desktop sidebar (≥ 1024 px) | Mobile bar (< 1024 px) | More menu | Command menu (Ctrl/⌘ K) | Access |
 |---|---|---|---|---|---|---|---|
-| `home` | Главная / Басты бет / Dashboard | Learn | ✓ | **Tab 1** | ✓ | ✓ | everyone |
-| `roadmap` | Обучение и книги / Оқу және кітаптар / Learning & books | Learn | ✓ | **Tab 2** ("Обучение / Оқу / Learn") | ✓ | ✓ | everyone |
+| `home` | Главная / Басты бет / Dashboard | Learn | ✓ | **Tab 1** ("Главная / Басты бет / Home") | ✓ | ✓ | everyone |
+| `roadmap` | Обучение и книги / Оқу және кітаптар / Learning & books | Learn | ✓ | — (in More) | ✓ | ✓ | everyone |
 | `ai` | ИИ-Тьютор / ЖИ-Тьютор / AI Tutor | Engineering workspace | ✓ | **Tab 3** ("Тьютор / Тьютор / Tutor") | ✓ | ✓ | everyone (saving needs sign-in) |
-| `quests` | Квесты / Квесттер / Quests | Learn | ✓ | **Tab 4** | ✓ | ✓ | everyone |
+| `quests` | Квесты / Квесттер / Quests | Learn | ✓ | **Tab 2** | ✓ | ✓ | everyone |
 | `documents` | Документы и изображения / Құжаттар мен суреттер / Documents & images | Engineering workspace | ✓ | — | ✓ | ✓ | everyone (owner-only data) |
 | `projects` | Проекты / Жобалар / Projects | Collaborate | ✓ | — | ✓ | ✓ | everyone |
 | `engimatch` | EngiMatch | Collaborate | ✓ | — | ✓ | ✓ | everyone |
@@ -24,7 +24,7 @@ Source of truth in code: `src/design/v12/app/routeMap.ts`. `tests/fixtures/v12-s
 | `profile` | Профиль / Профиль / Profile | Account | ✓ | — | ✓ | ✓ | everyone; also the header account button |
 | `admin` (`/admin`) | Администрирование / Әкімшілендіру / Administration | Account | ✓ only if signed in **and** `showAdmin` | — | same rule | same rule | existing App + backend authorization unchanged |
 
-The mobile bar's fifth slot is **More** (Ещё / Тағы / More). It opens a bottom sheet with all authorized destinations grouped as in the sidebar, including the four tab destinations. More is shown as active only when the current destination is not one of the four tabs.
+The mobile bar has exactly four slots: **Home · Quests · Tutor · More** (owner decision, 2026-12-16). **More** (Ещё / Тағы / More) opens a bottom sheet with all authorized destinations grouped as in the sidebar, including the three tab destinations. More is shown as active whenever the current destination is not Home, Quests or Tutor (for example Learning & books).
 
 ## Entry points that are not destinations
 
@@ -44,11 +44,5 @@ No route is lost: 11 of 11 registry destinations, the `/admin` path rule and all
 
 ## "Workspace" and "Learning"
 
-- **Workspace is not a route.** "Engineering workspace" is the name of a sidebar group containing AI Tutor and Documents. Engineering problems are solved in the AI Tutor (`ai`). A separate Workspace screen with problem, diagram, steps and hints would be a new product feature that needs a verified server contract, which does not exist yet. It is not built in Phase 2.
-- **Proposal (implemented, one-line revert):** move from 4 to 5 mobile slots: **Home · Learn · Tutor · Quests · More**.
-  - The Tutor is the problem-solving entry and keeps its tab.
-  - Learning & books (`roadmap`) becomes a tab, because learning is the core loop and it was previously two taps deep.
-  - The mobile bar height and safe-area offsets are unchanged, so the existing Tutor composer offsets still apply.
-  - All five labels fit at 12 px in RU, KK and EN at 320 px wide.
-  - To revert to four tabs, remove `'roadmap'` from `MOBILE_PRIMARY` in `routeMap.ts`.
-- When a real Workspace route exists, it should replace **Tutor** as tab 3 and keep the Tutor reachable inside it.
+- **Workspace is not a route.** "Engineering workspace" is the name of a sidebar group containing AI Tutor and Documents. Engineering problems are solved in the AI Tutor (`ai`), which keeps its mobile tab. A separate Workspace screen would be a new product feature that needs a verified server contract; it is not built.
+- **Mobile tabs (owner decision):** exactly four, Home · Quests · Tutor · More. A five-slot variant with Learning & books as a tab was tried in Phase 2 and withdrawn at owner review. Learning & books (`roadmap`) stays reachable from the desktop sidebar, the More sheet and the Ctrl/⌘ K command menu.
