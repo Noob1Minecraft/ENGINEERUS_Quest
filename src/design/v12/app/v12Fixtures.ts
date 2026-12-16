@@ -125,7 +125,7 @@ export function installTutorFixture(language: 'ru' | 'kk' | 'en') {
       const requestId = new Headers(init?.headers).get('Idempotency-Key') ?? String(Date.now());
       const now = Date.now();
       return json({
-        status: 'ok', response: reply, response_type: 'answer',
+        status: 'ok', response: reply, response_type: 'completion',
         user_message: { id: `u-${requestId}`, sender: 'user', text: body.text, module: body.module, timestamp: new Date(now).toISOString(), requestId: `ai:${body.module}:${requestId}` },
         assistant_message: { id: `a-${requestId}`, sender: 'ai', text: reply, module: body.module, timestamp: new Date(now + 1).toISOString() },
         xp: 120, level: 2, streak: 1, requests_count: 3, material_count: 0, patent_count: 0, modules_used: [body.module],

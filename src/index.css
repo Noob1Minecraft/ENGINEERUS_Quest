@@ -29,6 +29,7 @@
 @source not "../tests/fixtures/v12-tutor.cases.tsx";
 @source not "../docs/design/v12-tutor-inventory.md";
 @source not "../docs/design/v12-phase4a.md";
+@source not "../docs/design/v12-phase4b.md";
 @source not "./components/tutorController.ts";
 
 :root {

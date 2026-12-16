@@ -12,9 +12,16 @@ type Copy = {
   composerLabel: string; placeholder: string; send: string; sendHint: string; removeAttachment: (name: string) => string; retry: string; demoNote: string;
   savedSearch: string; savedSearchPlaceholder: string; savedFilter: string; all: string; clearAll: string; savedEmptyTitle: string; savedEmptyBody: string; askTutor: string;
   noMatchTitle: string; noMatchBody: string; download: string; deleteSaved: string; question: string;
+  chatShort: string; savedShort: string; today: string; moduleDivider: (module: string) => string; welcomeModule: (module: string) => string; transcriptLabel: string;
+  guidedLabel: string; guidedHelp: string; guidedCheck: string; sendsTo: (module: string) => string; changeModule: string;
+  replyFrom: (module: string, time: string) => string; yourMessage: (time: string) => string; retryHint: string;
 };
 
 const ru: Copy = {
+  chatShort: 'Чат', savedShort: 'Сохранённые',
+  today: 'Сегодня', moduleDivider: m => `Модуль: ${m}`, welcomeModule: m => `Опишите задачу и исходные данные — ответит модуль ${m}.`, transcriptLabel: 'Сообщения беседы',
+  guidedLabel: 'Продолжить с тьютором', guidedHelp: 'Кнопка отправляет этот текст в текущую беседу.', guidedCheck: 'Проверить моё решение…', sendsTo: m => `Отправка в ${m}`, changeModule: 'Сменить модуль',
+  replyFrom: (m, time) => `Ответ ${m}, ${time}`, yourMessage: time => `Ваше сообщение, ${time}`, retryHint: 'Повторная отправка использует тот же запрос, дубликат не создаётся.',
   eyebrow: 'Инженерная среда', title: 'ИИ-Тьютор', chat: 'Инженерный чат', saved: 'Сохранённые', fullscreen: 'Полноэкранный режим', exitFullscreen: 'Выйти из полноэкранного режима',
   modulesLabel: 'Инженерный модуль', nextMessageIn: m => `Следующее сообщение будет отправлено в модуль ${m}.`, openEngiMatch: 'Открыть раздел EngiMatch',
   history: 'История', historyCount: n => `Беседы · ${n}`, showHistory: 'Показать историю бесед', hideHistory: 'Скрыть историю бесед', newChat: 'Новый чат', loadOlderChats: 'Загрузить старые чаты', loadingOlder: 'Загрузка…',
@@ -29,6 +36,10 @@ const ru: Copy = {
 };
 
 const kk: Copy = {
+  chatShort: 'Чат', savedShort: 'Сақталған',
+  today: 'Бүгін', moduleDivider: m => `Модуль: ${m}`, welcomeModule: m => `Есепті және бастапқы деректерді сипаттаңыз — ${m} модулі жауап береді.`, transcriptLabel: 'Әңгіме хабарлары',
+  guidedLabel: 'Тьютормен жалғастыру', guidedHelp: 'Батырма осы мәтінді ағымдағы әңгімеге жібереді.', guidedCheck: 'Шешімімді тексеру…', sendsTo: m => `${m} модуліне жіберу`, changeModule: 'Модульді ауыстыру',
+  replyFrom: (m, time) => `${m} жауабы, ${time}`, yourMessage: time => `Сіздің хабарламаңыз, ${time}`, retryHint: 'Қайта жіберу сол сұрауды пайдаланады, көшірме жасалмайды.',
   eyebrow: 'Инженерлік орта', title: 'ЖИ-Тьютор', chat: 'Инженерлік чат', saved: 'Сақталғандар', fullscreen: 'Толық экран режимі', exitFullscreen: 'Толық экраннан шығу',
   modulesLabel: 'Инженерлік модуль', nextMessageIn: m => `Келесі хабарлама ${m} модуліне жіберіледі.`, openEngiMatch: 'EngiMatch бөлімін ашу',
   history: 'Тарих', historyCount: n => `Әңгімелер · ${n}`, showHistory: 'Әңгімелер тарихын көрсету', hideHistory: 'Әңгімелер тарихын жасыру', newChat: 'Жаңа чат', loadOlderChats: 'Ескі чаттарды жүктеу', loadingOlder: 'Жүктелуде…',
@@ -43,6 +54,10 @@ const kk: Copy = {
 };
 
 const en: Copy = {
+  chatShort: 'Chat', savedShort: 'Saved',
+  today: 'Today', moduleDivider: m => `Module: ${m}`, welcomeModule: m => `Describe the problem and the given data — ${m} will answer.`, transcriptLabel: 'Conversation messages',
+  guidedLabel: 'Continue with the Tutor', guidedHelp: 'Each button sends its text to this conversation.', guidedCheck: 'Check my solution…', sendsTo: m => `Sends to ${m}`, changeModule: 'Change module',
+  replyFrom: (m, time) => `${m} reply, ${time}`, yourMessage: time => `Your message, ${time}`, retryHint: 'Retrying reuses the same request, so no duplicate is created.',
   eyebrow: 'Engineering workspace', title: 'AI Tutor', chat: 'Engineering chat', saved: 'Saved', fullscreen: 'Full screen', exitFullscreen: 'Exit full screen',
   modulesLabel: 'Engineering module', nextMessageIn: m => `Your next message goes to ${m}.`, openEngiMatch: 'Open the EngiMatch section',
   history: 'History', historyCount: n => `Conversations · ${n}`, showHistory: 'Show conversation history', hideHistory: 'Hide conversation history', newChat: 'New chat', loadOlderChats: 'Load older chats', loadingOlder: 'Loading…',
@@ -58,3 +73,16 @@ const en: Copy = {
 
 export const TUTOR_COPY: Record<Language, Copy> = { ru, kk, en };
 export type TutorCopy = Copy;
+
+/**
+ * Guided follow-ups for the TUTOR AI module. These are ordinary learner messages, sent through the
+ * existing send handler. Each phrase is one the server's tutor task router already recognises as a
+ * follow-up to the current task (tests/fixtures/v12-tutor.cases.tsx checks them against planTutoring).
+ * `check` is a prefix placed in the composer: the learner adds their own work before sending.
+ * Deliberately absent: a "show the full solution" control (the hint-first policy stays server-led).
+ */
+export const GUIDED_PHRASES: Record<Language, { hint: string; step: string; simpler: string; check: string }> = {
+  ru: { hint: 'Дай подсказку', step: 'Покажи следующий шаг', simpler: 'Объясни проще', check: 'Проверь моё решение: ' },
+  kk: { hint: 'Ишара', step: 'Келесі қадамды көрсет', simpler: 'Толығырақ түсіндір', check: 'Шешімімді тексер: ' },
+  en: { hint: 'Give me a hint', step: 'Show the next step', simpler: 'Explain simpler', check: 'Check my solution: ' },
+};
