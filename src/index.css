@@ -11,6 +11,12 @@
 @source not "../docs/design/v11-p1.md";
 @source not "../tests/design-foundation-v11.test.ts";
 @source not "../docs/design/v11-foundation.md";
+/* V12 design system and its DEV-only showcase stay out of the production scan too. */
+@source not "./design/v12";
+@source not "../v12-preview.html";
+@source not "../tests/design-system-v12.test.ts";
+@source not "../tests/fixtures/design-system-v12.cases.tsx";
+@source not "../docs/design/v12-phase1.md";
 
 :root {
   color-scheme: light;

@@ -1,0 +1,220 @@
+/*
+ * V12 foundations: font faces, scoped reset, typography roles, focus,
+ * motion preferences and shared utilities. Everything is scoped to
+ * .v12-root so the legacy application is never affected.
+ */
+
+@font-face {
+  font-family: "EQV12 Sans";
+  src: url("/fonts/eq-v11/noto-sans-regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "EQV12 Sans";
+  src: url("/fonts/eq-v11/noto-sans-semibold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ------------------------------------------------------------ scoped root */
+.v12-root {
+  min-height: 100%;
+  background: var(--v12-canvas);
+  color: var(--v12-text);
+  font-family: var(--v12-font-sans);
+  font-size: var(--v12-text-body);
+  line-height: var(--v12-leading-body);
+  font-weight: var(--v12-weight-regular);
+  font-synthesis: none;
+  font-feature-settings: "kern" 1;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.v12-root *,
+.v12-root *::before,
+.v12-root *::after {
+  box-sizing: border-box;
+}
+
+.v12-root :where(h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd, ol, ul) {
+  margin: 0;
+}
+
+.v12-root :where(ol, ul)[role="list"],
+.v12-root :where(ol, ul).v12-list-reset {
+  padding: 0;
+  list-style: none;
+}
+
+.v12-root :where(h1, h2, h3, h4, h5, h6) {
+  font-weight: var(--v12-weight-strong);
+  color: var(--v12-text);
+  overflow-wrap: break-word;
+}
+
+.v12-root :where(button, input, textarea, select) {
+  font: inherit;
+  color: inherit;
+}
+
+.v12-root :where(a) {
+  color: var(--v12-accent-text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.v12-root :where(img, svg) {
+  display: block;
+  max-width: 100%;
+}
+
+.v12-root ::selection {
+  background: var(--v12-selection);
+  color: var(--v12-text);
+}
+
+/* One focus treatment everywhere: 2 px ring, offset from the element. */
+.v12-root :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: var(--v12-focus-width) solid var(--v12-focus);
+  outline-offset: var(--v12-focus-offset);
+}
+
+.v12-root :where(input, textarea, select):focus-visible {
+  outline-offset: 0;
+}
+
+/* ------------------------------------------------------- typography roles */
+.v12-display {
+  font-size: var(--v12-text-display);
+  line-height: var(--v12-leading-display);
+  font-weight: var(--v12-weight-strong);
+  letter-spacing: var(--v12-tracking-tight);
+}
+
+.v12-title-1 {
+  font-size: var(--v12-text-title-1);
+  line-height: var(--v12-leading-title-1);
+  font-weight: var(--v12-weight-strong);
+  letter-spacing: var(--v12-tracking-tight);
+}
+
+.v12-title-2 {
+  font-size: var(--v12-text-title-2);
+  line-height: var(--v12-leading-title-2);
+  font-weight: var(--v12-weight-strong);
+  letter-spacing: var(--v12-tracking-snug);
+}
+
+.v12-title-3 {
+  font-size: var(--v12-text-title-3);
+  line-height: var(--v12-leading-title-3);
+  font-weight: var(--v12-weight-strong);
+}
+
+.v12-body-lg {
+  font-size: var(--v12-text-body-lg);
+  line-height: var(--v12-leading-body-lg);
+}
+
+.v12-body {
+  font-size: var(--v12-text-body);
+  line-height: var(--v12-leading-body);
+}
+
+.v12-label {
+  font-size: var(--v12-text-label);
+  line-height: var(--v12-leading-label);
+  font-weight: var(--v12-weight-strong);
+}
+
+.v12-caption {
+  font-size: var(--v12-text-caption);
+  line-height: var(--v12-leading-caption);
+  color: var(--v12-text-tertiary);
+}
+
+.v12-overline {
+  font-size: var(--v12-text-overline);
+  line-height: var(--v12-leading-caption);
+  font-weight: var(--v12-weight-strong);
+  letter-spacing: var(--v12-tracking-wide);
+  text-transform: uppercase;
+  color: var(--v12-text-tertiary);
+}
+
+.v12-mono {
+  font-family: var(--v12-font-mono);
+  font-size: max(0.92em, 0.75rem);
+  font-variant-ligatures: none;
+}
+
+.v12-numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+.v12-text-secondary { color: var(--v12-text-secondary); }
+.v12-text-tertiary { color: var(--v12-text-tertiary); }
+
+/* --------------------------------------------------------------- utilities */
+.v12-visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Engineering blueprint grid — a quiet identity motif. Use sparingly. */
+.v12-blueprint {
+  background-color: var(--v12-surface-sunken);
+  background-image:
+    linear-gradient(var(--v12-grid-line-strong) 1px, transparent 1px),
+    linear-gradient(90deg, var(--v12-grid-line-strong) 1px, transparent 1px),
+    linear-gradient(var(--v12-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--v12-grid-line) 1px, transparent 1px);
+  background-size: 64px 64px, 64px 64px, 16px 16px, 16px 16px;
+  background-position: -1px -1px;
+}
+
+/* ------------------------------------------------------ input modalities */
+@media (pointer: coarse) {
+  [data-eq-v12] {
+    --v12-control-sm: 40px;
+    --v12-control-md: 44px;
+    --v12-control-lg: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-eq-v12] {
+    --v12-duration-instant: 0ms;
+    --v12-duration-fast: 0ms;
+    --v12-duration-base: 0ms;
+    --v12-duration-slow: 0ms;
+  }
+
+  .v12-root *,
+  .v12-root *::before,
+  .v12-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .v12-root :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline-color: Highlight;
+  }
+}
