@@ -4,12 +4,15 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import React from 'react';
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import type { TutorController } from '../../src/components/tutorController';
 import type { ChatMessage, ChatSession, Language } from '../../src/types';
-import { buildTranscript, guidedFollowUpsAvailable, TutorV12 } from '../../src/design/v12/tutor/TutorV12';
+import { buildTranscript, guidedFollowUpsAvailable, highlightParts, isLongAnswer, TutorV12 } from '../../src/design/v12/tutor/TutorV12';
+import { AttachmentPickerV12, DOCUMENT_ACCEPT, formatBytes, IMAGE_ACCEPT, PICKER_COPY } from '../../src/design/v12/tutor/AttachmentPickerV12';
+import type { SavedNote } from '../../src/types';
 import { planTutoring } from '../../server/ai/tutor/taskRouter';
 import { GUIDED_PHRASES, TUTOR_COPY } from '../../src/design/v12/tutor/tutorCopy';
 
@@ -143,7 +146,7 @@ test('loading, delivery failure and persistence error with retry are shown from 
 test('composer keeps Enter-to-send and Shift+Enter, and the attachment picker', () => {
   const tsx = read('src/design/v12/tutor/TutorV12.tsx');
   assert.match(tsx, /event\.key === 'Enter' && !event\.shiftKey/);
-  assert.match(tsx, /<AiAttachmentPicker lang=\{c\.lang\}/);
+  assert.match(tsx, /<AttachmentPickerV12 lang=\{c\.lang\} disabled=\{c\.loading\} document=\{c\.documentContext\} images=\{c\.imageContext\} onSelectDocument=\{c\.selectDocument\} onSelectImages=\{c\.selectImages\} \/>/);
 });
 
 test('RU, KK and EN copy define every key', () => {
@@ -192,7 +195,7 @@ test('tutor demo fixture is localhost DEV only and labels replies as non-AI', ()
 
 test('V12 Tutor files stay out of the production Tailwind scan', () => {
   const css = read('src/index.css');
-  for (const file of ['../tests/v12-tutor.test.ts', '../tests/fixtures/v12-tutor.cases.tsx', '../docs/design/v12-tutor-inventory.md', '../docs/design/v12-phase4a.md', '../docs/design/v12-phase4b.md']) {
+  for (const file of ['../tests/v12-tutor.test.ts', '../tests/fixtures/v12-tutor.cases.tsx', '../docs/design/v12-tutor-inventory.md', '../docs/design/v12-phase4a.md', '../docs/design/v12-phase4b.md', '../docs/design/v12-phase4c.md']) {
     assert.ok(css.includes(`@source not "${file}";`), file);
   }
 });
@@ -283,4 +286,225 @@ test('module-aware welcome: Tutor keeps the hint-first wording, other modules na
   const legal = render(controller({ messages: [], selectedModule: 'engi_legal' }));
   assert.equal(legal.querySelector('.v12-welcome__body')?.textContent, TUTOR_COPY.en.welcomeModule('EngiLegal'));
   assert.equal(legal.querySelectorAll('.v12-preset').length, 3);
+});
+
+/* ------------------------------------------------------------- Phase 4C */
+
+/** Mounts a component in jsdom with React act(); `fetch` is a local stub (no network). */
+async function mount(element: React.ReactElement, fetchStub: (url: string, init?: RequestInit) => Promise<Response>) {
+  const dom = new JSDOM('<html><body><div id="root"></div></body></html>', { url: 'http://localhost/v12-app-preview.html', pretendToBeVisual: true });
+  const saved = new Map<string, PropertyDescriptor | undefined>();
+  const globals: Record<string, unknown> = {
+    window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node,
+    PointerEvent: dom.window.MouseEvent, KeyboardEvent: dom.window.KeyboardEvent, IS_REACT_ACT_ENVIRONMENT: true,
+    fetch: (url: string, init?: RequestInit) => fetchStub(String(url), init),
+  };
+  for (const [key, value] of Object.entries(globals)) { saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key)); Object.defineProperty(globalThis, key, { configurable: true, writable: true, value }); }
+  // React DOM was loaded before this window existed and may use its legacy input-event polyfill.
+  Object.assign(dom.window.HTMLElement.prototype, { attachEvent() {}, detachEvent() {} });
+  dom.window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  dom.window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+  const root = createRoot(dom.window.document.getElementById('root')!);
+  await act(async () => root.render(element));
+  const settle = async (ms = 0) => { await act(async () => { await new Promise(resolve => setTimeout(resolve, ms)); }); };
+  const cleanup = async () => {
+    await act(async () => root.unmount());
+    dom.window.close();
+    for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete (globalThis as Record<string, unknown>)[key]; }
+  };
+  return { dom, doc: dom.window.document, root, settle, cleanup };
+}
+
+const jsonResponse = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } });
+const doc = (id: string, status = 'ready', extra: Record<string, unknown> = {}) => ({ id, original_filename: `${id}.pdf`, file_type: 'pdf', mime_type: 'application/pdf', size_bytes: 2_400_000, status, page_count: 12, issue: null, created_at: '2026-12-09T09:00:00.000Z', processed_at: null, ...extra });
+const img = (id: string, status = 'ready') => ({ id, original_filename: `${id}.png`, mime_type: 'image/png', size_bytes: 160_000, width: 1600, height: 900, status, issue: null, created_at: '2026-12-09T09:00:00.000Z', processed_at: null });
+
+function libraryStub(calls: string[], options: { failList?: boolean } = {}) {
+  return async (url: string, init?: RequestInit) => {
+    calls.push(`${init?.method ?? 'GET'} ${url}`);
+    if (options.failList && (init?.method ?? 'GET') === 'GET') return jsonResponse({ error: { code: 'x', message: 'down' } }, 500);
+    if (url.endsWith('/api/documents') && (init?.method ?? 'GET') === 'GET') return jsonResponse({ documents: [doc('d1'), doc('d2', 'processing'), doc('d3', 'failed')] });
+    if (url.includes('/api/images') && (init?.method ?? 'GET') === 'GET') {
+      return url.includes('cursor=p2') ? jsonResponse({ items: [img('i4'), img('i5')], next_cursor: null }) : jsonResponse({ items: [img('i1'), img('i2'), img('i3'), img('i9', 'processing')], next_cursor: 'p2' });
+    }
+    if (url.endsWith('/api/images') && init?.method === 'POST') {
+      const file = (init.body as FormData).get('file') as File;
+      return jsonResponse({ image: { ...img(`up-${file.name}`, /processing/.test(file.name) ? 'processing' : 'ready'), original_filename: file.name } });
+    }
+    return jsonResponse({ error: { code: 'unexpected', message: url } }, 501);
+  };
+}
+
+test('V12 picker keeps the legacy accept lists, image limit and endpoints', () => {
+  const legacy = read('src/components/AiAttachmentPicker.tsx');
+  assert.ok(legacy.includes(`accept="${DOCUMENT_ACCEPT}"`), 'same document types as the legacy picker');
+  assert.ok(legacy.includes(`accept="${IMAGE_ACCEPT}"`), 'same image types as the legacy picker');
+  const v12 = read('src/design/v12/tutor/AttachmentPickerV12.tsx');
+  for (const call of ['listDocuments()', 'listImages()', 'uploadDocument(file)', 'uploadImage(file)', "item.status === 'ready'"]) assert.ok(v12.includes(call), call);
+  assert.doesNotMatch(read('src/design/v12/tutor/TutorV12.tsx'), /AiAttachmentPicker/);
+  assert.match(read('src/components/AIAssistantTab.tsx'), /import \{ AiAttachmentPicker \} from '\.\/AiAttachmentPicker';/, 'production picker untouched and still used');
+  assert.equal(formatBytes(2_480_000, PICKER_COPY.ru, 'ru'), '2,5 МБ');
+  assert.equal(formatBytes(9_400, PICKER_COPY.en, 'en'), '9 KB');
+  for (const lang of ['kk', 'en'] as Language[]) assert.deepEqual(Object.keys(PICKER_COPY[lang]).sort(), Object.keys(PICKER_COPY.ru).sort());
+});
+
+test('picker: open focuses the tab, lists only ready files, choosing a document closes and restores focus', async () => {
+  const calls: string[] = [];
+  let selected: unknown = 'unset';
+  const view = await mount(<AttachmentPickerV12 lang="en" disabled={false} document={null} images={[]} onSelectDocument={value => { selected = value; }} onSelectImages={() => undefined} />, libraryStub(calls));
+  try {
+    const trigger = view.doc.querySelector<HTMLButtonElement>('.v12-picker__trigger')!;
+    assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+    await act(async () => trigger.click());
+    await view.settle(5);
+    assert.equal(trigger.getAttribute('aria-expanded'), 'true');
+    assert.equal(view.doc.querySelector('[role="dialog"]')?.getAttribute('aria-labelledby') !== null, true);
+    assert.equal(view.doc.activeElement?.getAttribute('role'), 'tab');
+    const items = [...view.doc.querySelectorAll('.v12-picker__item')];
+    assert.deepEqual(items.map(item => item.querySelector('.v12-picker__item-name')?.textContent), ['d1.pdf'], 'processing and failed documents are hidden');
+    assert.match(items[0].querySelector('.v12-picker__item-meta')?.textContent ?? '', /^PDF · 2\.4 MB · 12 pp\./);
+    await act(async () => (items[0] as HTMLButtonElement).click());
+    await view.settle(5);
+    assert.deepEqual(selected, { id: 'd1', name: 'd1.pdf' });
+    assert.equal(view.doc.querySelector('[role="dialog"]'), null);
+    assert.equal(view.doc.activeElement, trigger);
+  } finally { await view.cleanup(); }
+});
+
+test('picker: images page with cursor, three-image limit disables the rest, Escape restores focus', async () => {
+  const calls: string[] = [];
+  const view = await mount(<AttachmentPickerV12 lang="ru" disabled={false} document={null} images={[{ id: 'i1', name: 'i1.png' }, { id: 'i2', name: 'i2.png' }, { id: 'i3', name: 'i3.png' }]} onSelectDocument={() => undefined} onSelectImages={() => undefined} />, libraryStub(calls));
+  try {
+    await act(async () => view.doc.querySelector<HTMLButtonElement>('.v12-picker__trigger')!.click());
+    await view.settle(5);
+    await act(async () => view.doc.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1].click());
+    await view.settle(5);
+    assert.equal(view.doc.querySelectorAll('.v12-picker__item').length, 3);
+    const more = [...view.doc.querySelectorAll('button')].find(button => button.textContent === PICKER_COPY.ru.loadMore)!;
+    await act(async () => more.click());
+    await view.settle(5);
+    assert.ok(calls.includes('GET /api/images?cursor=p2'));
+    assert.equal(view.doc.querySelectorAll('.v12-picker__item').length, 5);
+    assert.equal(view.doc.querySelectorAll('.v12-picker__item[aria-pressed="true"]').length, 3);
+    assert.equal(view.doc.querySelectorAll('.v12-picker__item:disabled').length, 2, 'unselected images are disabled at 3/3');
+    assert.equal(view.doc.querySelector('.v12-picker__limit')?.textContent, PICKER_COPY.ru.limitReached);
+    assert.equal(view.doc.querySelector<HTMLButtonElement>('.v12-picker__drop button')!.disabled, true);
+    await act(async () => view.doc.dispatchEvent(new view.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    await view.settle(5);
+    assert.equal(view.doc.querySelector('[role="dialog"]'), null);
+    assert.equal(view.doc.activeElement, view.doc.querySelector('.v12-picker__trigger'));
+  } finally { await view.cleanup(); }
+});
+
+test('picker: invalid files never upload; ready uploads attach; processing uploads only inform', async () => {
+  const calls: string[] = [];
+  let images: unknown[] = [];
+  const view = await mount(<AttachmentPickerV12 lang="en" disabled={false} document={null} images={[]} onSelectDocument={() => undefined} onSelectImages={value => { images = value; }} />, libraryStub(calls));
+  try {
+    await act(async () => view.doc.querySelector<HTMLButtonElement>('.v12-picker__trigger')!.click());
+    await view.settle(5);
+    await act(async () => view.doc.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1].click());
+    await view.settle(5);
+    const input = view.doc.querySelectorAll<HTMLInputElement>('input[type="file"]')[1];
+    const choose = async (file: File) => {
+      Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+      await act(async () => input.dispatchEvent(new view.dom.window.Event('change', { bubbles: true })));
+      await view.settle(5);
+    };
+    await choose(new File(['x'], 'anim.gif', { type: 'image/gif' }));
+    assert.match(view.doc.querySelector('.v12-picker__notice')?.textContent ?? '', /JPEG, PNG, or WebP/);
+    assert.equal(calls.filter(call => call.startsWith('POST')).length, 0, 'client validator stops the upload');
+    await choose(new File(['x'], 'beam.png', { type: 'image/png' }));
+    assert.deepEqual(images, [{ id: 'up-beam.png', name: 'beam.png' }]);
+    await choose(new File(['x'], 'processing.png', { type: 'image/png' }));
+    assert.equal(view.doc.querySelector('.v12-picker__notice')?.textContent, PICKER_COPY.en.processing);
+    assert.equal(calls.filter(call => call.startsWith('POST /api/images')).length, 2);
+  } finally { await view.cleanup(); }
+});
+
+test('picker: a failed list shows an alert whose Retry reloads the same endpoint', async () => {
+  const calls: string[] = [];
+  const view = await mount(<AttachmentPickerV12 lang="kk" disabled={false} document={null} images={[]} onSelectDocument={() => undefined} onSelectImages={() => undefined} />, libraryStub(calls, { failList: true }));
+  try {
+    await act(async () => view.doc.querySelector<HTMLButtonElement>('.v12-picker__trigger')!.click());
+    await view.settle(5);
+    const alert = view.doc.querySelector('.v12-picker__notice');
+    assert.match(alert?.textContent ?? '', new RegExp(PICKER_COPY.kk.failed));
+    await act(async () => [...alert!.querySelectorAll('button')].find(button => button.textContent === PICKER_COPY.kk.retry)!.click());
+    await view.settle(5);
+    assert.equal(calls.filter(call => call === 'GET /api/documents').length, 2);
+  } finally { await view.cleanup(); }
+});
+
+/* Saved solutions */
+const note = (id: string, module: string, query: string, response = 'Short answer.'): SavedNote => ({ id, module, query, response, savedAt: '2026-12-15T08:00:00.000Z' });
+
+test('saved helpers: match highlighting and long-answer detection', () => {
+  assert.deepEqual(highlightParts('Сталь 45 и сталь 09Г2С', 'сталь'), [{ text: 'Сталь', match: true }, { text: ' 45 и ', match: false }, { text: 'сталь', match: true }, { text: ' 09Г2С', match: false }]);
+  assert.deepEqual(highlightParts('abc', '  '), [{ text: 'abc', match: false }]);
+  assert.equal(isLongAnswer('short'), false);
+  assert.equal(isLongAnswer('x'.repeat(500)), true);
+  assert.equal(isLongAnswer(Array.from({ length: 10 }, () => 'line').join('\n')), true);
+});
+
+test('saved view: storage facts, counts, expandable long answers and every legacy action', () => {
+  const notes = [note('n1', 'tutor', 'Beam reactions', 'Step\n'.repeat(12)), note('n2', 'material', 'Steel choice')];
+  const doc = render(controller({ activeSubView: 'saved', savedNotes: notes, filteredSavedNotes: notes }));
+  assert.equal(doc.querySelector('.v12-saved__title')?.textContent, TUTOR_COPY.en.savedTitle);
+  assert.equal(doc.querySelector('.v12-saved__storage')?.textContent, 'Stored on this device only: up to 90 days, at most 50 solutions.');
+  assert.equal(doc.querySelector('.v12-saved__count')?.textContent, 'Solutions: 2');
+  const cards = [...doc.querySelectorAll('.v12-saved-card')];
+  assert.equal(cards[0].querySelector('[aria-expanded="false"]')?.textContent, TUTOR_COPY.en.expand);
+  assert.ok(cards[0].querySelector('.v12-saved-card__a--clamped'));
+  assert.equal(cards[1].querySelector('[aria-expanded]'), null, 'short answers are never clamped');
+  for (const card of cards) {
+    assert.deepEqual([...card.querySelectorAll('.v12-saved-card__tools button')].map(button => button.textContent), [TUTOR_COPY.en.copy, TUTOR_COPY.en.downloadShort, TUTOR_COPY.en.deleteShort]);
+  }
+  assert.ok([...doc.querySelectorAll('button')].some(button => button.textContent === TUTOR_COPY.en.clearAll));
+  const tsx = read('src/design/v12/tutor/TutorV12.tsx');
+  for (const call of ['c.copyText(note.response, note.id)', 'c.downloadNote(note)', 'c.deleteSavedNote(id)', 'onClick={c.clearSavedNotes}']) assert.ok(tsx.includes(call), call);
+});
+
+test('saved view: no-match state offers Reset filters; guests are told notes are not kept', () => {
+  const notes = [note('n1', 'tutor', 'Beam')];
+  const filtered = render(controller({ activeSubView: 'saved', savedNotes: notes, filteredSavedNotes: [], searchQuery: 'zzz' }));
+  assert.equal(filtered.querySelector('.v12-saved__count')?.textContent, 'Showing 0 of 1');
+  assert.ok([...filtered.querySelectorAll('button')].some(button => button.textContent === TUTOR_COPY.en.resetFilters));
+  const guest = render(controller({ activeSubView: 'saved', authenticatedUserId: null }));
+  assert.equal(guest.querySelector('.v12-saved__storage')?.textContent, TUTOR_COPY.en.savedGuest);
+  assert.equal(guest.querySelector('.v12-saved__controls'), null);
+});
+
+/* Focus after deleting a chat */
+test('deleting the active chat moves focus to the newly active chat in the history', async () => {
+  const sessions = [session('s1', 'tutor', 'Beam reactions'), session('s2', 'material', 'Material choice'), session('s3', 'tutor', 'Truss')];
+  let confirmed = 0;
+  const base = controller({ sessions, activeSession: sessions[0], activeSessionId: 's1', remove: { target: sessions[0], open: noop, confirm: () => { confirmed += 1; } } });
+  const view = await mount(<TutorV12 controller={base} onNavigate={noop} onRequireAuth={noop} />, async () => jsonResponse({}));
+  try {
+    Object.defineProperty(view.dom.window.HTMLElement.prototype, 'getClientRects', { configurable: true, value() { return [{}]; } });
+    const confirm = [...view.doc.querySelectorAll('dialog[open] button')].find(button => button.textContent === TUTOR_COPY.en.confirmDelete) as HTMLButtonElement;
+    await act(async () => confirm.click());
+    assert.equal(confirmed, 1, 'the original delete handler runs');
+    const after = controller({ sessions: sessions.slice(1), activeSession: sessions[1], activeSessionId: 's2', remove: { target: null, open: noop, confirm: noop } });
+    await act(async () => view.root.render(<TutorV12 controller={after} onNavigate={noop} onRequireAuth={noop} />));
+    await view.settle(5);
+    const active = view.doc.activeElement as HTMLElement;
+    assert.equal(active.getAttribute('aria-current'), 'true');
+    assert.match(active.textContent ?? '', /Material choice/);
+  } finally { await view.cleanup(); }
+});
+
+test('deleting another chat focuses the row that took its place', async () => {
+  const sessions = [session('s1', 'tutor', 'Beam reactions'), session('s2', 'material', 'Material choice'), session('s3', 'tutor', 'Truss')];
+  const base = controller({ sessions, activeSession: sessions[0], activeSessionId: 's1', remove: { target: sessions[1], open: noop, confirm: noop } });
+  const view = await mount(<TutorV12 controller={base} onNavigate={noop} onRequireAuth={noop} />, async () => jsonResponse({}));
+  try {
+    Object.defineProperty(view.dom.window.HTMLElement.prototype, 'getClientRects', { configurable: true, value() { return [{}]; } });
+    await act(async () => ([...view.doc.querySelectorAll('dialog[open] button')].find(button => button.textContent === TUTOR_COPY.en.confirmDelete) as HTMLButtonElement).click());
+    const after = controller({ sessions: [sessions[0], sessions[2]], activeSession: sessions[0], activeSessionId: 's1', remove: { target: null, open: noop, confirm: noop } });
+    await act(async () => view.root.render(<TutorV12 controller={after} onNavigate={noop} onRequireAuth={noop} />));
+    await view.settle(5);
+    assert.match(view.doc.activeElement?.textContent ?? '', /Truss/);
+  } finally { await view.cleanup(); }
 });

@@ -92,12 +92,17 @@ export function installQuestFixture(mode: string) {
 }
 
 /**
- * Localhost-only Tutor overlay (?tutor=demo). Makes chat create/rename/delete and POST /api/module
- * answer with SYNTHETIC data in the exact shapes AIAssistantTab already consumes. Replies are
- * fixed demo text (marked "[Демо]"), never an AI call. Without this overlay those requests
- * return 501 from the base fixture, which exercises the real error + retry path.
+ * Localhost-only Tutor overlay (?tutor=demo). Answers the Tutor's existing endpoints with SYNTHETIC
+ * data in the exact shapes the client already consumes. Replies are fixed demo text marked as
+ * not AI; nothing leaves the page. Without this overlay those requests return 501 from the base
+ * fixture, which exercises the real error + retry path.
+ *  - chats: create / rename / delete; the chat list and the beam conversation are paged (cursor)
+ *  - POST /api/module: fixed reply, canonical requestId, response_type "completion"
+ *  - documents / images: a private-library fixture (ready, processing, failed), image paging,
+ *    uploads that become ready (or stay processing when the file name contains "processing")
+ *  - options.attachFail: listing and uploads fail with 500 (error-state review)
  */
-export function installTutorFixture(language: 'ru' | 'kk' | 'en') {
+export function installTutorFixture(language: 'ru' | 'kk' | 'en', options: { attachFail?: boolean } = {}) {
   if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) throw new Error('V12 fixture requires localhost DEV');
   const stamp = () => new Date().toISOString();
   let counter = 0;
@@ -106,13 +111,71 @@ export function installTutorFixture(language: 'ru' | 'kk' | 'en') {
     kk: '[Фикстураның демо-жауабы, ЖИ емес] Жақсы қадам. **Барлық сыртқы жүктемелерді** ескергеніңізді тексеріп, y осі бойынша күштердің тепе-теңдік теңдеуін жазыңыз. Не шығады?',
     en: '[Fixture demo reply, not AI] Good step. Check that you included **every external load**, then write the force equilibrium equation along y. What do you get?',
   }[language];
+  const names = {
+    ru: { olderA: 'Момент инерции сечения', olderB: 'Закон Ома для цепи', docs: ['Сопромат — лекция 4.pdf', 'Задание по статике.docx', 'Конспект — фермы.md'], imgs: ['Схема балки.png', 'Эпюра моментов.jpg', 'Узел фермы.webp', 'Чертёж опоры.png', 'Фото стенда.jpg', 'Схема цепи.png'], early: 'Ранее: какие допущения для балки?', earlyReply: '[Демо-ответ фикстуры, не ИИ] Балка считается абсолютно жёсткой, нагрузки статические.' },
+    kk: { olderA: 'Қиманың инерция моменті', olderB: 'Тізбекке арналған Ом заңы', docs: ['Материалдар кедергісі — 4-дәріс.pdf', 'Статика тапсырмасы.docx', 'Конспект — фермалар.md'], imgs: ['Арқалық сызбасы.png', 'Момент эпюрасы.jpg', 'Ферма түйіні.webp', 'Тірек сызбасы.png', 'Стенд фотосы.jpg', 'Тізбек сызбасы.png'], early: 'Бұрын: арқалық үшін қандай болжамдар?', earlyReply: '[Фикстураның демо-жауабы, ЖИ емес] Арқалық абсолютті қатаң, жүктемелер статикалық деп саналады.' },
+    en: { olderA: 'Second moment of area', olderB: "Ohm's law for a circuit", docs: ['Strength of materials — lecture 4.pdf', 'Statics assignment.docx', 'Notes — trusses.md'], imgs: ['Beam diagram.png', 'Moment diagram.jpg', 'Truss joint.webp', 'Support drawing.png', 'Test rig photo.jpg', 'Circuit diagram.png'], early: 'Earlier: what assumptions for the beam?', earlyReply: '[Fixture demo reply, not AI] Treat the beam as rigid and the loads as static.' },
+  }[language];
+  const day = (n: number) => new Date(Date.UTC(2026, 11, n, 9)).toISOString();
+  const documents = [
+    { id: 'demo-doc-1', original_filename: names.docs[0], file_type: 'pdf', mime_type: 'application/pdf', size_bytes: 2_480_000, status: 'ready', page_count: 18, issue: null, created_at: day(9), processed_at: day(9) },
+    { id: 'demo-doc-2', original_filename: names.docs[1], file_type: 'docx', mime_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', size_bytes: 86_000, status: 'ready', page_count: 3, issue: null, created_at: day(11), processed_at: day(11) },
+    { id: 'demo-doc-3', original_filename: names.docs[2], file_type: 'markdown', mime_type: 'text/markdown', size_bytes: 9_400, status: 'ready', page_count: null, issue: null, created_at: day(12), processed_at: day(12) },
+    { id: 'demo-doc-4', original_filename: 'scan.pdf', file_type: 'pdf', mime_type: 'application/pdf', size_bytes: 5_100_000, status: 'processing', page_count: null, issue: null, created_at: day(14), processed_at: null },
+    { id: 'demo-doc-5', original_filename: 'broken.pdf', file_type: 'pdf', mime_type: 'application/pdf', size_bytes: 1_000, status: 'failed', page_count: null, issue: 'processing_failed', created_at: day(14), processed_at: null },
+  ];
+  const image = (i: number, w: number, h: number, mime: string, status = 'ready') => ({ id: `demo-img-${i}`, original_filename: names.imgs[i - 1] ?? `image-${i}.png`, mime_type: mime, size_bytes: 120_000 + i * 41_000, width: w, height: h, status, issue: null, created_at: day(6 + i), processed_at: status === 'ready' ? day(6 + i) : null });
+  const imagePages: Record<string, { items: unknown[]; next_cursor: string | null }> = {
+    first: { items: [image(1, 1600, 900, 'image/png'), image(2, 1280, 720, 'image/jpeg'), image(3, 1024, 1024, 'image/webp'), image(4, 2048, 1536, 'image/png'), { ...image(7, 800, 600, 'image/png', 'processing'), original_filename: 'upload.png' }], next_cursor: 'demo-images-2' },
+    'demo-images-2': { items: [image(5, 4032, 3024, 'image/jpeg'), image(6, 1920, 1080, 'image/png')], next_cursor: null },
+  };
   const previous = window.fetch.bind(window);
   const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } });
+  const fail = () => json({ error: { code: 'DEMO_FAILURE', message: 'Synthetic attachment failure' } }, 500);
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.origin);
     const method = (init?.method ?? 'GET').toUpperCase();
     if (url.origin !== location.origin) return previous(input, init);
-    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    // Uploads send FormData; only JSON bodies are parsed.
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+    const file = init?.body instanceof FormData ? init.body.get('file') : null;
+
+    if (url.pathname === '/api/documents' || url.pathname === '/api/images') {
+      await wait(method === 'GET' ? 450 : 1300);
+      if (options.attachFail) return fail();
+      const isDocs = url.pathname === '/api/documents';
+      if (method === 'GET') return isDocs ? json({ documents }) : json(imagePages[url.searchParams.get('cursor') ?? 'first'] ?? { items: [], next_cursor: null });
+      if (method === 'POST' && file instanceof File) {
+        counter += 1;
+        const status = /processing/i.test(file.name) ? 'processing' : 'ready';
+        return isDocs
+          ? json({ document: { id: `demo-upload-doc-${counter}`, original_filename: file.name, file_type: 'pdf', mime_type: file.type, size_bytes: file.size, status, page_count: null, issue: null, created_at: stamp(), processed_at: null } })
+          : json({ image: { id: `demo-upload-img-${counter}`, original_filename: file.name, mime_type: file.type, size_bytes: file.size, width: 0, height: 0, status, issue: null, created_at: stamp(), processed_at: null } });
+      }
+    }
+    if (url.pathname === '/api/chats' && method === 'GET') {
+      const cursor = url.searchParams.get('cursor');
+      if (cursor === 'demo-chats-2') {
+        return json({ items: [
+          { id: '00000000-0000-4000-8000-000000000031', title: names.olderA, module: 'tutor', createdAt: day(2), updatedAt: day(2) },
+          { id: '00000000-0000-4000-8000-000000000032', title: names.olderB, module: 'tutor', createdAt: day(1), updatedAt: day(1) },
+        ], next_cursor: null });
+      }
+      const base = await (await previous(input, init)).json() as { items: unknown[]; next_cursor: string | null };
+      return json({ ...base, next_cursor: base.items.length ? 'demo-chats-2' : null });
+    }
+    const messages = url.pathname.match(/^\/api\/chats\/([^/]+)\/messages$/);
+    if (messages && method === 'GET' && decodeURIComponent(messages[1]) === '00000000-0000-4000-8000-000000000022') {
+      if (url.searchParams.get('cursor') === 'demo-messages-2') {
+        return json({ items: [
+          { id: 'demo-early-u', sender: 'user', text: names.early, module: 'tutor', timestamp: day(12) },
+          { id: 'demo-early-a', sender: 'ai', text: names.earlyReply, module: 'tutor', timestamp: new Date(Date.parse(day(12)) + 60_000).toISOString() },
+        ], next_cursor: null });
+      }
+      const base = await (await previous(input, init)).json() as { items: unknown[] };
+      return json({ ...base, next_cursor: 'demo-messages-2' });
+    }
     if (url.pathname === '/api/chats' && method === 'POST') {
       counter += 1;
       return json({ session: { id: `00000000-0000-4000-8000-0000000001${String(counter).padStart(2, '0')}`, title: body.title ?? 'New conversation', module: body.module ?? 'tutor', createdAt: stamp(), updatedAt: stamp() } });
@@ -121,7 +184,7 @@ export function installTutorFixture(language: 'ru' | 'kk' | 'en') {
     if (chat && method === 'PATCH') return json({ session: { id: decodeURIComponent(chat[1]), title: body.title, module: 'tutor', createdAt: stamp(), updatedAt: stamp() } });
     if (chat && method === 'DELETE') return new Response(null, { status: 204 });
     if (url.pathname === '/api/module' && method === 'POST') {
-      await new Promise(resolve => setTimeout(resolve, 900));
+      await wait(900);
       const requestId = new Headers(init?.headers).get('Idempotency-Key') ?? String(Date.now());
       const now = Date.now();
       return json({
@@ -133,4 +196,35 @@ export function installTutorFixture(language: 'ru' | 'kk' | 'en') {
     }
     return previous(input, init);
   };
+}
+
+/**
+ * Localhost-only seed (?saved=demo): writes SYNTHETIC saved solutions for the fixture account
+ * through the app's own storage helper, so the Saved view reads them exactly as it reads real ones
+ * (same key, payload version and retention). Nothing is sent anywhere.
+ */
+export async function installSavedNotesFixture(language: 'ru' | 'kk' | 'en') {
+  if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) throw new Error('V12 fixture requires localhost DEV');
+  const { storeSavedAiNotes } = await import('../../../utils/savedAiNotes');
+  const tag = { ru: '[Демо-заметка]', kk: '[Демо-жазба]', en: '[Demo note]' }[language];
+  const q = {
+    ru: ['Реакции опор балки 6 м с силой 10 кН посередине', 'Сравни сталь 09Г2С и Сталь 45 для севера', 'Как оформить формулу полезной модели?', 'Какие нормы СНиП РК для сейсмики в Алматы?'],
+    kk: ['Ортасында 10 кН күші бар 6 м арқалықтың тірек реакциялары', 'Солтүстік үшін 09Г2С және Болат 45 салыстыр', 'Пайдалы модель формуласын қалай ресімдейді?', 'Алматыдағы сейсмикаға арналған ҚР ҚНжЕ нормалары қандай?'],
+    en: ['Support reactions of a 6 m beam with 10 kN at midspan', 'Compare 09G2S and Steel 45 for northern climates', 'How is a utility model claim written?', 'Which SNiP KZ codes cover seismic design in Almaty?'],
+  }[language];
+  const a = {
+    ru: ['**Шаг 1.** Составьте расчётную схему.\n\n- ΣFy = 0\n- ΣM_A = 0\n\nПо симметрии R_A = R_B.', 'У 09Г2С выше ударная вязкость при низких температурах; Сталь 45 прочнее, но хрупче на морозе.', 'Формула состоит из ограничительной и отличительной частей, разделённых словами «отличающийся тем, что».', 'Смотрите СП РК 2.03-30 «Строительство в сейсмических зонах».'],
+    kk: ['**1-қадам.** Есептік сұлбаны құрыңыз.\n\n- ΣFy = 0\n- ΣM_A = 0\n\nСимметрия бойынша R_A = R_B.', '09Г2С төмен температурада соққы тұтқырлығы жоғары; Болат 45 берік, бірақ аязда сынғыш.', 'Формула шектеуші және айырмашылық бөліктерінен тұрады.', 'ҚР ҚЕ 2.03-30 «Сейсмикалық аймақтарда құрылыс» қараңыз.'],
+    en: ['**Step 1.** Draw the free-body diagram.\n\n- ΣFy = 0\n- ΣM_A = 0\n\nBy symmetry R_A = R_B.', '09G2S keeps its impact toughness at low temperature; Steel 45 is stronger but more brittle in frost.', 'A claim has a preamble and a characterising part joined by "characterised in that".', 'See SP RK 2.03-30 "Construction in seismic zones".'],
+  }[language];
+  const more = {
+    ru: '**Шаг 2.** Запишите ΣFy = 0: R_A + R_B − F = 0.\n\n**Шаг 3.** Моменты относительно A: R_B · L − F · L/2 = 0.\n\n**Шаг 4.** Выразите R_B через F и подставьте в шаг 2.\n\n**Шаг 5.** Проверьте размерности: силы в кН, плечи в м.\n\n**Шаг 6.** Сравните результат с условием симметрии.',
+    kk: '**2-қадам.** ΣFy = 0 жазыңыз: R_A + R_B − F = 0.\n\n**3-қадам.** A нүктесіне қатысты моменттер: R_B · L − F · L/2 = 0.\n\n**4-қадам.** R_B-ны F арқылы өрнектеп, 2-қадамға қойыңыз.\n\n**5-қадам.** Өлшемдерді тексеріңіз: күштер кН, иіндер м.\n\n**6-қадам.** Нәтижені симметрия шартымен салыстырыңыз.',
+    en: '**Step 2.** Write ΣFy = 0: R_A + R_B − F = 0.\n\n**Step 3.** Moments about A: R_B · L − F · L/2 = 0.\n\n**Step 4.** Express R_B in terms of F and substitute into step 2.\n\n**Step 5.** Check units: forces in kN, lever arms in m.\n\n**Step 6.** Compare the result with the symmetry condition.',
+  }[language];
+  a[0] = `${a[0]}\n\n${more}`;
+  const modules = ['tutor', 'material', 'patent', 'engi_legal'];
+  storeSavedAiNotes(localStorage, '00000000-0000-4000-8000-000000000011', modules.map((module, i) => ({
+    id: `demo-note-${i + 1}`, module, query: `${tag} ${q[i]}`, response: a[i], savedAt: new Date(Date.UTC(2026, 11, 15 - i, 8 + i)).toISOString(),
+  })));
 }

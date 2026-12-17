@@ -1,19 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import {
-  AlertCircle, ArrowRight, ArrowUp, ArrowUpRight, Bookmark, BookmarkCheck, Bot, Check, ClipboardCheck, Copy, Cpu, Download, FileText,
+  AlertCircle, ArrowRight, ChevronDown, ArrowUp, ArrowUpRight, Bookmark, BookmarkCheck, Bot, Check, ClipboardCheck, Copy, Cpu, Download, FileText,
   GraduationCap, History, Image as ImageIcon, Layers, Lightbulb, ListOrdered, Maximize2, MessageCircleQuestion, MessageSquare, Minimize2,
   MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, RotateCcw, Search, ShieldCheck, Sparkles, Trash2, User, Users, X,
 } from 'lucide-react';
 import type { TutorChromeProps } from '../../../components/applicationChrome';
 import type { TutorController } from '../../../components/tutorController';
-import { AiAttachmentPicker } from '../../../components/AiAttachmentPicker';
 import type { ChatMessage, ChatSession, SavedNote } from '../../../types';
 import {
   Alert, Badge, Button, Card, ChipGroup, Dialog, DropdownMenu, EmptyState, IconButton, Input, SegmentedControl, Spinner,
 } from '../ui';
 import { cx, rovingIndex } from '../ui/utils';
 import { GUIDED_PHRASES, TUTOR_COPY, type TutorCopy } from './tutorCopy';
+import { AttachmentPickerV12 } from './AttachmentPickerV12';
+import { SAVED_NOTES_MAX_COUNT, SAVED_NOTES_RETENTION_MS } from '../../../utils/savedAiNotes';
+
+const SAVED_NOTES_RETENTION_DAYS = Math.round(SAVED_NOTES_RETENTION_MS / 86_400_000);
 
 const LOCALE = { ru: 'ru-RU', kk: 'kk-KZ', en: 'en-GB' } as const;
 /** Server rows carry ISO timestamps; legacy optimistic rows carry a display string. */
@@ -46,6 +49,35 @@ export function TutorV12({ controller: c, onNavigate, onRequireAuth }: Props) {
   const [historyOpen, setHistoryOpen] = useState(true);
   const [historySheet, setHistorySheet] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const deleting = useRef<{ id: string; index: number; wasActive: boolean } | null>(null);
+  const confirmDelete = () => {
+    const target = c.remove.target;
+    if (target) deleting.current = { id: target.id, index: c.sessions.findIndex(session => session.id === target.id), wasActive: target.id === c.activeSessionId };
+    c.remove.confirm();
+  };
+  // Focus after deleting a chat: the newly active chat (if the active one was deleted), otherwise the row
+  // that took the deleted row's place; on phones with the history sheet closed, the conversation title.
+  useEffect(() => {
+    const pending = deleting.current;
+    if (!pending) return;
+    if (c.sessions.some(session => session.id === pending.id)) {
+      if (!c.remove.target) deleting.current = null; // cancelled or failed: nothing to move
+      return;
+    }
+    deleting.current = null;
+    window.setTimeout(() => {
+      const root = rootRef.current;
+      if (!root) return;
+      const visible = (element: Element | null) => Boolean(element && (element as HTMLElement).getClientRects().length);
+      const list = [root.ownerDocument.querySelector('.v12-tutor__history-sheet .v12-history'), root.querySelector('.v12-tutor__history')].find(visible);
+      const rows = list ? [...list.querySelectorAll<HTMLElement>('.v12-history__pick')] : [];
+      const target = (list && pending.wasActive ? list.querySelector<HTMLElement>('.v12-history__pick[aria-current="true"]') : null)
+        ?? rows[Math.min(pending.index, rows.length - 1)]
+        ?? (c.sessions.length ? root.querySelector<HTMLElement>('.v12-convo-bar__name') : root.querySelector<HTMLElement>('.v12-convo-bar .v12-button--primary'));
+      target?.focus();
+    }, 0);
+  }, [c.sessions, c.activeSessionId, c.remove.target]);
   const guest = !c.authenticatedUserId;
   // When the failed message is on screen it carries its own Retry; the alert then only explains.
   const inlineRetry = c.activeSubView === 'chat' && c.canRetry && c.messages.some(message => message.deliveryState === 'failed');
@@ -56,7 +88,8 @@ export function TutorV12({ controller: c, onNavigate, onRequireAuth }: Props) {
   ) : null;
 
   return (
-    <div className={cx('v12-root v12-tutor', c.isFullscreen && 'v12-tutor--fullscreen')}>
+    <div ref={rootRef} className={cx('v12-root v12-tutor', c.isFullscreen && 'v12-tutor--fullscreen')}>
+      <div className="v12-tutor__top">
       <header className="v12-tutor__head">
         <div className="v12-tutor__title">
           <p className="v12-tutor__eyebrow">{t.eyebrow}</p>
@@ -70,8 +103,8 @@ export function TutorV12({ controller: c, onNavigate, onRequireAuth }: Props) {
             onValueChange={value => c.setActiveSubView(value as 'chat' | 'saved')}
             options={[
               // Short labels replace the long ones on narrow screens (only one is ever displayed).
-              { value: 'chat', label: <><span className="v12-label-long">{t.chat}</span><span className="v12-label-short">{t.chatShort}</span></>, icon: <MessageSquare /> },
-              { value: 'saved', label: <><span className="v12-label-long">{t.saved}</span><span className="v12-label-short">{t.savedShort}</span> · {c.savedNotes.length}</>, icon: <Bookmark /> },
+              { value: 'chat', ariaLabel: t.chat, label: <><span className="v12-label-long">{t.chat}</span><span className="v12-label-short">{t.chatShort}</span></>, icon: <MessageSquare /> },
+              { value: 'saved', ariaLabel: `${t.saved} · ${c.savedNotes.length}`, label: <><span className="v12-label-long">{t.saved}</span><span className="v12-label-short">{t.savedShort}</span><span className="v12-label-count"> · {c.savedNotes.length}</span></>, icon: <Bookmark /> },
             ]}
           />
           <IconButton
@@ -85,10 +118,12 @@ export function TutorV12({ controller: c, onNavigate, onRequireAuth }: Props) {
         </div>
       </header>
 
+        {c.activeSubView === 'chat' && <ModuleSwitcher c={c} t={t} onNavigate={onNavigate} />}
+      </div>
+
       {c.activeSubView === 'chat'
         ? (
           <>
-            <ModuleSwitcher c={c} t={t} onNavigate={onNavigate} />
             {guest && (
               <Alert tone="info" className="v12-tutor__guest" action={<Button size="sm" variant="secondary" onClick={onRequireAuth}>{t.signIn}</Button>}>
                 <strong>{t.guestTitle}.</strong> {t.guestBody}
@@ -136,7 +171,7 @@ export function TutorV12({ controller: c, onNavigate, onRequireAuth }: Props) {
         description={t.deleteBody}
         closeLabel={t.close}
         size="sm"
-        footer={<><Button variant="secondary" autoFocus onClick={c.closeManagement}>{t.cancel}</Button><Button variant="danger" leadingIcon={<Trash2 />} loading={c.mutationPending} onClick={c.remove.confirm}>{t.confirmDelete}</Button></>}
+        footer={<><Button variant="secondary" autoFocus onClick={c.closeManagement}>{t.cancel}</Button><Button variant="danger" leadingIcon={<Trash2 />} loading={c.mutationPending} onClick={confirmDelete}>{t.confirmDelete}</Button></>}
       />
     </div>
   );
@@ -275,7 +310,7 @@ function ConversationBar({ c, t, historyOpen, onToggleHistory, onOpenHistoryShee
         {c.sessions.length}
       </Button>
       <div className="v12-convo-bar__title">
-        <p className="v12-convo-bar__name">{session ? c.translateSessionTitle(session.title) : t.untitledSession}</p>
+        <h2 className="v12-convo-bar__name" tabIndex={-1}>{session ? c.translateSessionTitle(session.title) : t.untitledSession}</h2>
         {session && <p className="v12-convo-bar__module"><span className="v12-visually-hidden">{t.conversationModule}: </span>{c.moduleInfo(session.module).label}</p>}
       </div>
       {c.authenticatedUserId && <Button variant="primary" size="sm" leadingIcon={<Plus />} onClick={() => void c.createChat()}>{t.newChat}</Button>}
@@ -526,7 +561,7 @@ function Composer({ c, t, composerRef }: { c: TutorController; t: TutorCopy; com
         />
         <div className="v12-composer__toolbar">
           <div className="v12-composer__attach">
-            <AiAttachmentPicker lang={c.lang} disabled={c.loading} document={c.documentContext} images={c.imageContext} onSelectDocument={c.selectDocument} onSelectImages={c.selectImages} />
+            <AttachmentPickerV12 lang={c.lang} disabled={c.loading} document={c.documentContext} images={c.imageContext} onSelectDocument={c.selectDocument} onSelectImages={c.selectImages} />
           </div>
           <button
             type="button"
@@ -548,54 +583,128 @@ function Composer({ c, t, composerRef }: { c: TutorController; t: TutorCopy; com
 }
 
 /* --------------------------------------------------------------- saved view */
+
+/** Split text around case-insensitive matches of `query` (presentation only). */
+export function highlightParts(text: string, query: string): Array<{ text: string; match: boolean }> {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [{ text, match: false }];
+  const parts: Array<{ text: string; match: boolean }> = [];
+  const haystack = text.toLowerCase();
+  let from = 0;
+  for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, from)) {
+    if (at > from) parts.push({ text: text.slice(from, at), match: false });
+    parts.push({ text: text.slice(at, at + needle.length), match: true });
+    from = at + needle.length;
+  }
+  if (from < text.length) parts.push({ text: text.slice(from), match: false });
+  return parts;
+}
+
+/** Long answers start collapsed (the full text stays one click away, as in the legacy view). */
+export const isLongAnswer = (text: string) => text.length > 420 || text.split('\n').length > 8;
+
 function SavedView({ c, t }: { c: TutorController; t: TutorCopy }) {
   const counts = (id: string) => c.savedNotes.filter(note => note.module === id).length;
+  const listRef = useRef<HTMLUListElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const filtered = c.searchQuery.trim() !== '' || c.savedFilterModule !== 'all';
+  const guest = !c.authenticatedUserId;
+
+  // After a note is deleted, keep keyboard focus in the list: the next card, else the previous, else search.
+  const removeNote = (id: string) => {
+    const index = c.filteredSavedNotes.findIndex(note => note.id === id);
+    c.deleteSavedNote(id);
+    window.setTimeout(() => {
+      const cards = listRef.current?.querySelectorAll<HTMLElement>('.v12-saved-card');
+      const target = cards?.[Math.min(index, cards.length - 1)] ?? null;
+      (target ?? searchRef.current)?.focus();
+    }, 0);
+  };
+  const resetFilters = () => { c.setSearchQuery(''); c.setSavedFilterModule('all'); searchRef.current?.focus(); };
+
   return (
-    <section className="v12-saved" aria-label={t.saved}>
-      <Card className="v12-saved__controls">
-        <Input label={t.savedSearch} type="search" leadingIcon={<Search />} placeholder={t.savedSearchPlaceholder} value={c.searchQuery} onChange={event => c.setSearchQuery(event.target.value)} />
-        <div className="v12-saved__filter">
-          <p className="v12-saved__filter-label">{t.savedFilter}</p>
-          <ChipGroup
-            label={t.savedFilter}
-            value={c.savedFilterModule}
-            onValueChange={c.setSavedFilterModule}
-            options={[{ value: 'all', label: t.all, count: c.savedNotes.length }, ...c.modules.map(id => ({ value: id, label: c.moduleInfo(id).label, count: counts(id) }))]}
-          />
-        </div>
-        {c.savedNotes.length > 0 && <Button size="sm" variant="ghost" className="v12-saved__clear" leadingIcon={<Trash2 />} onClick={c.clearSavedNotes}>{t.clearAll}</Button>}
-      </Card>
-      {c.filteredSavedNotes.length === 0
-        ? (
-          <Card padding="none">
-            <EmptyState
-              icon={<Bookmark />}
-              title={c.savedNotes.length === 0 ? t.savedEmptyTitle : t.noMatchTitle}
-              description={c.savedNotes.length === 0 ? t.savedEmptyBody : t.noMatchBody}
-              actions={c.savedNotes.length === 0 ? <Button variant="primary" leadingIcon={<Bot />} onClick={() => c.setActiveSubView('chat')}>{t.askTutor}</Button> : undefined}
-            />
-          </Card>
-        )
-        : <ul className="v12-saved__list" role="list">{c.filteredSavedNotes.map(note => <li key={note.id}><SavedCard c={c} t={t} note={note} /></li>)}</ul>}
+    <section className="v12-saved" aria-labelledby="v12-saved-title">
+      <div className="v12-saved__inner">
+        <header className="v12-saved__head">
+          <div>
+            <h2 className="v12-saved__title" id="v12-saved-title">{t.savedTitle}</h2>
+            <p className="v12-saved__storage">{guest ? t.savedGuest : t.savedStorage(SAVED_NOTES_RETENTION_DAYS, SAVED_NOTES_MAX_COUNT)}</p>
+          </div>
+          {c.savedNotes.length > 0 && (
+            <Button size="sm" variant="ghost" className="v12-saved__clear" leadingIcon={<Trash2 />} onClick={c.clearSavedNotes}>{t.clearAll}</Button>
+          )}
+        </header>
+
+        {c.savedNotes.length > 0 && (
+          <div className="v12-saved__controls">
+            <Input ref={searchRef} label={t.savedSearch} type="search" leadingIcon={<Search />} placeholder={t.savedSearchPlaceholder} value={c.searchQuery} onChange={event => c.setSearchQuery(event.target.value)} />
+            <div className="v12-saved__filter">
+              <ChipGroup
+                label={t.savedFilter}
+                value={c.savedFilterModule}
+                onValueChange={c.setSavedFilterModule}
+                options={[{ value: 'all', label: t.all, count: c.savedNotes.length }, ...c.modules.map(id => ({ value: id, label: c.moduleInfo(id).label, count: counts(id) }))]}
+              />
+            </div>
+            <p className="v12-saved__count" role="status">{t.savedCount(c.filteredSavedNotes.length, c.savedNotes.length)}</p>
+          </div>
+        )}
+
+        {c.filteredSavedNotes.length === 0
+          ? (
+            <Card padding="none" className="v12-saved__empty">
+              <EmptyState
+                icon={<Bookmark />}
+                title={c.savedNotes.length === 0 ? t.savedEmptyTitle : t.noMatchTitle}
+                description={c.savedNotes.length === 0 ? t.savedEmptyBody : t.noMatchBody}
+                actions={c.savedNotes.length === 0
+                  ? <Button variant="primary" leadingIcon={<Bot />} onClick={() => c.setActiveSubView('chat')}>{t.askTutor}</Button>
+                  : filtered ? <Button variant="secondary" onClick={resetFilters}>{t.resetFilters}</Button> : undefined}
+              />
+            </Card>
+          )
+          : (
+            <ul ref={listRef} className="v12-saved__list" role="list">
+              {c.filteredSavedNotes.map(note => <li key={note.id}><SavedCard c={c} t={t} note={note} onDelete={removeNote} /></li>)}
+            </ul>
+          )}
+      </div>
     </section>
   );
 }
 
-function SavedCard({ c, t, note }: { c: TutorController; t: TutorCopy; note: SavedNote }) {
+function SavedCard({ c, t, note, onDelete }: { c: TutorController; t: TutorCopy; note: SavedNote; onDelete: (id: string) => void }) {
   const Icon = MODULE_ICON[note.module] ?? GraduationCap;
+  const long = isLongAnswer(note.response);
+  const [expanded, setExpanded] = useState(false);
+  const titleId = `v12-saved-q-${note.id}`;
+  const bodyId = `v12-saved-a-${note.id}`;
+  const copied = c.copiedId === note.id;
   return (
-    <article className="v12-saved-card" aria-label={note.query}>
+    <article className="v12-saved-card" aria-labelledby={titleId} tabIndex={-1}>
       <div className="v12-saved-card__head">
-        <span className="v12-saved-card__module"><Icon aria-hidden="true" />{c.moduleInfo(note.module).label}</span>
+        <span className="v12-saved-card__module"><span className="v12-saved-card__icon" aria-hidden="true"><Icon /></span>{c.moduleInfo(note.module).label}</span>
         <span className="v12-saved-card__date">{formatStamp(note.savedAt, c.lang)}</span>
-        <span className="v12-saved-card__actions">
-          <IconButton size="sm" label={c.copiedId === note.id ? t.copied : t.copy} icon={c.copiedId === note.id ? <Check /> : <Copy />} onClick={() => c.copyText(note.response, note.id)} />
-          <IconButton size="sm" label={t.download} icon={<Download />} onClick={() => c.downloadNote(note)} />
-          <IconButton size="sm" label={t.deleteSaved} icon={<Trash2 />} onClick={() => c.deleteSavedNote(note.id)} />
+      </div>
+      <h3 className="v12-saved-card__q" id={titleId}>
+        <span className="v12-visually-hidden">{t.question}: </span>
+        {highlightParts(note.query, c.searchQuery).map((part, i) => part.match ? <mark key={i}>{part.text}</mark> : <React.Fragment key={i}>{part.text}</React.Fragment>)}
+      </h3>
+      <div id={bodyId} className={cx('v12-prose v12-saved-card__a', long && !expanded && 'v12-saved-card__a--clamped')}>
+        <ReactMarkdown>{note.response}</ReactMarkdown>
+      </div>
+      <div className="v12-saved-card__actions">
+        {long && (
+          <Button size="sm" variant="ghost" aria-expanded={expanded} aria-controls={bodyId} trailingIcon={<ChevronDown className={cx('v12-chevron', expanded && 'v12-chevron--up')} />} onClick={() => setExpanded(value => !value)}>
+            {expanded ? t.collapse : t.expand}
+          </Button>
+        )}
+        <span className="v12-saved-card__tools">
+          <Button size="sm" variant="ghost" leadingIcon={copied ? <Check /> : <Copy />} onClick={() => c.copyText(note.response, note.id)} aria-describedby={titleId}>{copied ? t.copied : t.copy}</Button>
+          <Button size="sm" variant="ghost" leadingIcon={<Download />} onClick={() => c.downloadNote(note)} aria-describedby={titleId}>{t.downloadShort}</Button>
+          <Button size="sm" variant="ghost" className="v12-saved-card__delete" leadingIcon={<Trash2 />} onClick={() => onDelete(note.id)} aria-describedby={titleId}>{t.deleteShort}</Button>
         </span>
       </div>
-      <p className="v12-saved-card__q"><span className="v12-visually-hidden">{t.question}: </span><User aria-hidden="true" />{note.query}</p>
-      <div className="v12-prose v12-saved-card__a"><ReactMarkdown>{note.response}</ReactMarkdown></div>
     </article>
   );
 }

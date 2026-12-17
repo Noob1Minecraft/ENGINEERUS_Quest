@@ -28,7 +28,9 @@ async function start() {
     if (params.get('progress') === '1') overlays.installProgressFixture();
     const questMode = params.get('quests');
     if (questMode && ['progress', 'done', 'empty', 'claimfail'].includes(questMode)) overlays.installQuestFixture(questMode);
-    if (params.get('tutor') === 'demo') overlays.installTutorFixture(language === 'kk' || language === 'en' ? language : 'ru');
+    const fixtureLanguage = language === 'kk' || language === 'en' ? language : 'ru';
+    if (params.get('tutor') === 'demo') overlays.installTutorFixture(fixtureLanguage, { attachFail: params.get('attach') === 'fail' });
+    if (params.get('saved') === 'demo' && fixture !== 'guest') await overlays.installSavedNotesFixture(fixtureLanguage);
   }
   // ?theme= overrides the stored preference for this page view only (nothing is written).
   const theme = params.get('theme');
