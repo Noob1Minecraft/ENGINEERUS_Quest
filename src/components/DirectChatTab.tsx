@@ -15,6 +15,7 @@ import {
 import { directChatPollDelay } from '../directChat/pollingPolicy';
 import { Button, EmptyState, LoadingState } from './ui';
 import { useDialogFocus } from '../hooks/useDialogFocus';
+import type { ChatController } from './chatController';
 
 const TEXT = {
   ru: {
@@ -43,6 +44,8 @@ const TEXT = {
   },
 } satisfies Record<Language, Record<string, string>>;
 
+export type ChatCopy = typeof TEXT['ru'];
+
 type ConversationCandidate = { key: string; profileId: string; projectId: string; name: string; project: string; context: string };
 
 function name(conversation: DirectConversation) {
@@ -66,8 +69,10 @@ function eligibleCandidates(contacts: DirectChatEligibleContact[], lang: Languag
   return [...new Map(rows.map((row) => [`${row.profileId}:${row.projectId}`, row])).values()];
 }
 
-export function DirectChatTab({ authenticated, currentUserId, lang, initialConversationId, onRequireAuth }: {
+export function DirectChatTab({ authenticated, currentUserId, lang, initialConversationId, onRequireAuth, renderV12 }: {
   authenticated: boolean; currentUserId: string | null; lang: Language; initialConversationId?: string | null; onRequireAuth: () => void;
+  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
+  renderV12?: (controller: ChatController) => React.ReactNode;
 }) {
   const copy = TEXT[lang];
   const [conversations, setConversations] = useState<DirectConversation[]>([]);
@@ -172,6 +177,16 @@ export function DirectChatTab({ authenticated, currentUserId, lang, initialConve
       setDraft(''); await refreshConversations();
     } catch (requestError) { setError(errorText(requestError, lang)); }
     finally { setSending(false); }
+  }
+
+  if (renderV12) {
+    const controller: ChatController = {
+      lang, copy, authenticated, requireAuth: onRequireAuth, currentUserId, initialConversationId: initialConversationId ?? null,
+      conversations, selectedId, selected, select: setSelectedId, messages, draft, setDraft, submit: (event) => { void submit(event); },
+      loading, sending, error, startOpen, openStart: () => { void openStartConversation(); }, closeStart: () => setStartOpen(false),
+      startLoading, candidates, startConversation: (candidate) => { void startConversation(candidate); },
+    };
+    return <>{renderV12(controller)}</>;
   }
 
   if (!authenticated) return <section className="eq-collab-guest"><MessageCircle aria-hidden="true" /><p>{copy.signIn}</p><Button onClick={onRequireAuth}>{copy.signInAction}</Button></section>;

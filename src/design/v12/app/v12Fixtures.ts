@@ -480,3 +480,101 @@ export function installCollabFixture(language: 'ru' | 'kk' | 'en', mode: string)
     return previous(input, init);
   };
 }
+
+/**
+ * Localhost-only Messages overlay (?chat=demo|empty|fail|slow). SYNTHETIC conversations and messages
+ * in the exact API shapes DirectChatTab consumes; state is in memory for one page view, so sending,
+ * reading (unread counts), starting a conversation and the background poll behave like a backend.
+ *  - The first message sent in the conversation with Arman gets a scripted reply on the next poll,
+ *    which shows polling delivering an incoming message (no real person or AI is involved).
+ *  - Sending the text "fail" returns 500 (error state, draft kept).
+ *  - mode "fail": reads return 500; "slow": reads take 15 s; "empty": no conversations.
+ */
+export function installChatFixture(language: 'ru' | 'kk' | 'en', mode: string) {
+  if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) throw new Error('V12 fixture requires localhost DEV');
+  const ME = '00000000-0000-4000-8000-000000000011';
+  const L = (ru: string, kk: string, en: string) => ({ ru, kk, en }[language]);
+  const person = (id: string, name: string) => ({ id, username: name.toLowerCase().replace(/\s+/g, '.'), display_name: name, avatar_url: null });
+  const aigerim = person('p-aigerim', 'Айгерим Касымова'), arman = person('p-arman', 'Арман Жумабеков'), dana = person('p-dana', 'Дана Сериккызы'), timur = person('p-timur', 'Тимур Ахметов');
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  type M = { id: string; conversation_id: string; sender_id: string; client_message_id: string; content: string; created_at: string; edited_at: string | null };
+  type C = { id: string; other_user: ReturnType<typeof person>; created_from_project_id: string | null; created_at: string; updated_at: string; unread: number };
+  let seq = 0;
+  const msg = (conversation: string, sender: string, content: string, minutes: number, edited = false): M => ({ id: `m-${++seq}`, conversation_id: conversation, sender_id: sender, client_message_id: `c-${seq}`, content, created_at: ago(minutes), edited_at: edited ? ago(minutes - 1) : null });
+  let conversations: C[] = mode === 'empty' ? [] : [
+    { id: 'conv-aigerim', other_user: aigerim, created_from_project_id: 'pr-drone', created_at: ago(4000), updated_at: ago(12), unread: 2 },
+    { id: 'conv-arman', other_user: arman, created_from_project_id: 'pr-stand', created_at: ago(9000), updated_at: ago(180), unread: 0 },
+    { id: 'conv-dana', other_user: dana, created_from_project_id: 'pr-stand', created_at: ago(20000), updated_at: ago(2900), unread: 1 },
+    { id: 'conv-timur', other_user: timur, created_from_project_id: 'pr-wind', created_at: ago(40000), updated_at: ago(30000), unread: 0 },
+  ];
+  let messages: M[] = mode === 'empty' ? [] : [
+    msg('conv-aigerim', ME, L('Добрый день! Посмотрел описание беспилотника — какие данные уже есть для обучения модели?', 'Сәлеметсіз бе! Ұшқышсыз аппарат сипаттамасын қарадым — модельді оқытуға қандай деректер бар?', 'Hello! I read the drone brief — what data do you already have for training?'), 1500),
+    msg('conv-aigerim', aigerim.id, L('Около 600 фото изоляторов с разметкой дефектов. Ещё 200 снимем на следующей неделе.', 'Ақаулары белгіленген 600-ге жуық оқшаулағыш фотосы бар. Тағы 200-ін келесі аптада түсіреміз.', 'About 600 labelled insulator photos. We will shoot 200 more next week.'), 1490),
+    msg('conv-aigerim', ME, L('Отлично. Предлагаю начать с YOLOv8 и проверить точность на отложенной выборке.', 'Тамаша. YOLOv8-ден бастап, кейінге қалдырылған іріктемеде дәлдікті тексеруді ұсынамын.', 'Great. I suggest starting with YOLOv8 and checking accuracy on a held-out set.'), 1480, true),
+    msg('conv-aigerim', aigerim.id, L('Договорились. Скинула ссылку на датасет в общий диск проекта.', 'Келістік. Датасет сілтемесін жобаның ортақ дискісіне салдым.', 'Agreed. I put the dataset link in the project drive.'), 14),
+    msg('conv-aigerim', aigerim.id, L('Когда будет первый прогон, напишите — обсудим метрики. Ещё: для полевых испытаний нужен допуск, оформлением займусь сама, от вас понадобятся только данные паспорта оборудования и описание алгоритма в одном абзаце.', 'Алғашқы іске қосу болғанда жазыңыз — метрикаларды талқылаймыз. Тағы: далалық сынақтарға рұқсат керек, мен өзім рәсімдеймін, сізден тек жабдық паспортының деректері мен алгоритмнің бір абзацтық сипаттамасы қажет.', 'Write when the first run is done — we will discuss the metrics. Also: field tests need a permit; I will handle the paperwork, I only need the equipment passport data and a one-paragraph description of the algorithm from you.'), 12),
+    msg('conv-arman', arman.id, L('Привет! Принял заявку на роль расчётчика, спасибо.', 'Сәлем! Есептеуші рөліне өтінімді қабылдадым, рахмет.', 'Hi! I accepted the analyst application, thanks.'), 200),
+    msg('conv-arman', ME, L('Спасибо! Начну с модели балки в ANSYS.', 'Рахмет! ANSYS-те арқалық моделінен бастаймын.', 'Thanks! I will start with the beam model in ANSYS.'), 180),
+    msg('conv-dana', dana.id, L('Можно уточнить нагрузку для стенда — 10 кН в середине пролёта?', 'Стенд жүктемесін нақтылауға бола ма — аралық ортасында 10 кН ба?', 'Can you confirm the rig load — 10 kN at midspan?'), 2900),
+    msg('conv-timur', ME, L('Тимур, приглашение на роль инженера по измерениям ещё в силе.', 'Тимур, өлшеу инженері рөліне шақыру әлі күшінде.', 'Timur, the instrumentation role invitation still stands.'), 30000),
+  ];
+  const contacts = mode === 'empty' ? [] : [
+    { profile: aigerim, project_id: 'pr-drone', project_title: L('Беспилотник для мониторинга ЛЭП', 'ЭБЖ мониторингіне арналған ұшқышсыз аппарат', 'Power-line inspection drone'), role_title: null, relationship_kind: 'owner' },
+    { profile: arman, project_id: 'pr-stand', project_title: L('Стенд для испытания балок', 'Арқалықтарды сынауға арналған стенд', 'Beam test rig'), role_title: L('Инженер-расчётчик', 'Есептеуші инженер', 'Analysis engineer'), relationship_kind: 'member' },
+    { profile: person('p-saule', 'Сауле Нурланова'), project_id: 'pr-twin', project_title: L('Цифровой двойник насосной станции', 'Сорғы станциясының цифрлық егізі', 'Pump station digital twin'), role_title: L('Аналитик данных', 'Деректер талдаушысы', 'Data analyst'), relationship_kind: 'member' },
+  ];
+  let pendingReply: string | null = null;
+  const view = (c: C) => {
+    const rows = messages.filter(m => m.conversation_id === c.id);
+    const last = rows[rows.length - 1];
+    return { id: c.id, other_user: c.other_user, created_from_project_id: c.created_from_project_id, created_at: c.created_at, updated_at: c.updated_at, unread_count: c.unread,
+      last_message: last ? { id: last.id, conversation_id: last.conversation_id, sender_id: last.sender_id, content: last.content, created_at: last.created_at } : null };
+  };
+  const previous = window.fetch.bind(window);
+  const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } });
+  const fail = () => json({ error: { code: 'demo_unavailable', message: 'Synthetic failure' } }, 500);
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+  window.fetch = async (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.origin);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    const path = url.pathname;
+    if (url.origin !== location.origin || !(path.startsWith('/api/direct-conversations') || path.startsWith('/api/direct-chat'))) return previous(input, init);
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+    if (method === 'GET') {
+      await wait(mode === 'slow' ? 15_000 : 250);
+      if (mode === 'fail') return fail();
+      if (path === '/api/direct-chat/eligible-contacts') return json({ contacts });
+      if (path === '/api/direct-conversations') {
+        if (pendingReply) { messages.push(msg(pendingReply, arman.id, L('Получил, спасибо! Посмотрю сегодня вечером.', 'Алдым, рахмет! Бүгін кешке қараймын.', 'Got it, thanks! I will look tonight.'), 0)); const c = conversations.find(x => x.id === pendingReply); if (c) { c.unread += 1; c.updated_at = new Date().toISOString(); } pendingReply = null; }
+        const sorted = [...conversations].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+        return json({ conversations: sorted.map(view), next_cursor: null });
+      }
+      const m = path.match(/^\/api\/direct-conversations\/([^/]+)\/messages$/);
+      if (m) return json({ messages: messages.filter(x => x.conversation_id === m[1]), next_cursor: null });
+      return previous(input, init);
+    }
+    await wait(350);
+    if (path === '/api/direct-conversations' && method === 'POST') {
+      const existing = conversations.find(c => c.other_user.id === body.target_profile_id);
+      if (existing) return json({ conversation_id: existing.id });
+      const contact = contacts.find(c => c.profile.id === body.target_profile_id);
+      const created: C = { id: `conv-new-${++seq}`, other_user: contact?.profile ?? person(body.target_profile_id, body.target_profile_id), created_from_project_id: body.project_id ?? null, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), unread: 0 };
+      conversations = [created, ...conversations];
+      return json({ conversation_id: created.id });
+    }
+    let m = path.match(/^\/api\/direct-conversations\/([^/]+)\/messages$/);
+    if (m && method === 'POST') {
+      if (String(body.content).trim().toLowerCase() === 'fail') return fail();
+      const created: M = { id: `m-${++seq}`, conversation_id: m[1], sender_id: ME, client_message_id: body.client_message_id, content: body.content, created_at: new Date().toISOString(), edited_at: null };
+      messages.push(created);
+      const c = conversations.find(x => x.id === m![1]); if (c) c.updated_at = created.created_at;
+      if (m[1] === 'conv-arman' && !messages.some(x => x.conversation_id === 'conv-arman' && x.sender_id === arman.id && Date.parse(x.created_at) > Date.now() - 60_000)) pendingReply = 'conv-arman';
+      return json({ message: created });
+    }
+    if ((m = path.match(/^\/api\/direct-conversations\/([^/]+)\/read$/)) && method === 'POST') {
+      const c = conversations.find(x => x.id === m![1]); if (c) c.unread = 0;
+      return json({ read_at: new Date().toISOString() });
+    }
+    return previous(input, init);
+  };
+}

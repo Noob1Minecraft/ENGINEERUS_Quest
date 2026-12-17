@@ -38,6 +38,11 @@
 @source not "../tests/v12-collab.test.ts";
 @source not "../tests/fixtures/v12-collab.cases.tsx";
 @source not "./components/collabController.ts";
+@source not "./components/chatController.ts";
+@source not "../docs/design/v12-messages-inventory.md";
+@source not "../docs/design/v12-phase7.md";
+@source not "../tests/v12-messages.test.ts";
+@source not "../tests/fixtures/v12-messages.cases.tsx";
 @source not "../tests/v12-library.test.ts";
 @source not "../tests/fixtures/v12-library.cases.tsx";
 @source not "./components/libraryController.ts";

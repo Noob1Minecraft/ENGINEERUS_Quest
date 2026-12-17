@@ -13,6 +13,7 @@ import '../learning/learning-page.css';
 import '../tutor/tutor.css';
 import '../library/library.css';
 import '../collab/collab.css';
+import '../chat/chat.css';
 
 // DEV-only, localhost-only entry for the V12 shell. Production builds and the
 // default "/" entry never import it; App is unchanged and owns all behaviour.
@@ -37,6 +38,8 @@ async function start() {
     if (libraryMode && ['demo', 'empty', 'fail', 'slow'].includes(libraryMode)) overlays.installLibraryFixture(fixtureLanguage, libraryMode);
     const collabMode = params.get('collab');
     if (collabMode && ['demo', 'empty', 'fail', 'slow'].includes(collabMode)) overlays.installCollabFixture(fixtureLanguage, collabMode);
+    const chatMode = params.get('chat');
+    if (chatMode && ['demo', 'empty', 'fail', 'slow'].includes(chatMode)) overlays.installChatFixture(fixtureLanguage, chatMode);
   }
   // ?theme= overrides the stored preference for this page view only (nothing is written).
   const theme = params.get('theme');
