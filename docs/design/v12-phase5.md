@@ -58,11 +58,37 @@ Audit first: [v12-library-inventory.md](v12-library-inventory.md), which records
 2. **Dialog initial focus.** React's `autoFocus` does not emit the HTML attribute that `showModal()` honours. The V12 Dialog now focuses a `[data-autofocus]` control. It is used for Cancel in destructive dialogs, and for the title field in the Tutor's rename dialog.
 3. **Line endings.** This repository uses `core.autocrlf=true`. Phase 5 edits keep each file in its checkout style. The V12 test helpers that read source files now normalise CRLF, so they also pass on a fresh clone.
 
-## Pre-existing legacy defect (reported, not changed)
+## Legacy defect: rejected document uploads were never shown — fixed (owner-authorised, separate commit)
 
-`DocumentsTab.onFile` calls `setError(uploadError(...))` and then `void load()`, and `load()` immediately runs `setError(null)`. **Server upload errors are therefore never displayed**, in production or in V12, for example the 20-document quota or a processing failure. Client-side validation errors do show.
+**Cause.** In `DocumentsTab.onFile`, the catch block ran `setError(uploadError(caught, lang))` and then `void load()`. `load()` runs synchronously up to its first `await` and calls `setError(null)`. React batches both updates in the same tick, so the server's rejection was replaced by `null` before it ever rendered. This affected the quota limit, size, type and processing failures, in production and in V12.
 
-The fix is a one-line change in the state owner: reload without clearing the error, or set the error after the reload. It is out of scope here (the phase rules keep the state owner unchanged) and offered as a follow-up. The image panel does not have this problem; its quota and pixel-limit errors display correctly (verified).
+**Fix.** Scoped to `src/components/DocumentsTab.tsx`, 2 changed lines plus a comment.
+- `load` accepts `{ keepError?: boolean }` (default `false`).
+- Only the refresh after a rejected upload calls `load({ keepError: true })`, so the upload error survives the list refresh.
+
+**Unchanged:**
+- the initial load, the Retry button and the V12 "Refresh list" (`load()`) still clear errors;
+- successful uploads (prepend plus success notice);
+- the list refresh after a failed upload still runs;
+- file limits, validators, API calls, server and contracts.
+
+**When the message disappears.** It stays visible until:
+- the next upload attempt (`onFile` clears it; success then shows the success notice);
+- a delete attempt;
+- Retry or Refresh list;
+- or it is replaced by a failed refresh's own list error, which offers Retry. That is intentional: a failed list is the more urgent state.
+
+**Tests:** `tests/documents-upload-error.test.ts`. It mounts the real `DocumentsTab` in jsdom with a local `fetch` stub.
+- Legacy UI: rejected upload (409 `document_quota_exceeded`) → refresh (GET) → the alert still shows the quota message and the refreshed list.
+- Legacy UI: a later successful upload replaces the error with the success notice.
+- Legacy UI: if the refresh itself fails, the list error and Retry take over.
+- V12 render path: after the rejected upload and refresh, the controller's `error` is the localised quota message, `listFailed` is false, and the list is loaded.
+- Before the fix, the three "error stays visible" cases failed; after it, 4/4 pass.
+
+**Browser checks:**
+- **V12** (`?library=demo`, a file named `quota…`): POST, then GET. The quota error stays visible after the refresh, after 3 s and after switching tabs, and a later successful upload replaces it.
+- **Legacy `DocumentsTab`** (V11 preview `p1-preview.html`, POST stubbed in the page to the real 409 code): POST, then GET, and the error stays visible.
+- The V11 base QA fixture answers POST `/api/documents` with the *list* shape. The legacy success path then cannot read the new document and the page hits its error boundary. That is a fixture limitation, not app behaviour (the real API returns `{ document }`), and it is unrelated to this fix.
 
 ## Verification (local synthetic fixtures only)
 
@@ -100,5 +126,5 @@ The fix is a one-line change in the state owner: reload without clearing the err
 1. No previews, because the server exposes none. Tiles show proportions and size only.
 2. Processing status is not polled (legacy behaviour); use Refresh list or reload.
 3. Documents have no paging, and there is no filtering or search in either module, as in the existing app.
-4. The legacy upload-error defect described above remains until approved.
+4. The legacy upload-error defect described above is fixed (separate commit).
 5. The fixture's file names follow the URL `lang` parameter, while the UI language follows the stored preference.

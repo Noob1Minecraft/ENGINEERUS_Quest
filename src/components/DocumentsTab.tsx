@@ -67,9 +67,11 @@ export const DocumentsTab: React.FC<Props> = ({ authenticated, lang, onRequireAu
   const [pendingDelete, setPendingDelete] = useState<AiDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const load = useCallback(async () => {
+  // keepError: the refresh after a rejected upload must not clear that upload's error (it would be
+  // batched with setError(uploadError) and never render). A failed refresh still shows the list error.
+  const load = useCallback(async ({ keepError = false }: { keepError?: boolean } = {}) => {
     if (!authenticated) return;
-    setLoading(true); setError(null);
+    setLoading(true); if (!keepError) setError(null);
     try { setDocuments(await listDocuments()); setListFailed(false); } catch { setError(labels.loadError); setListFailed(true); } finally { setLoading(false); }
   }, [authenticated, labels.loadError]);
 
@@ -81,7 +83,7 @@ export const DocumentsTab: React.FC<Props> = ({ authenticated, lang, onRequireAu
     if (validationError) { setError(validationError); if (inputRef.current) inputRef.current.value = ''; return; }
     setUploading(true); setError(null); setNotice(null); setListFailed(false);
     try { const document = await uploadDocument(file); setDocuments((current) => [document, ...current.filter((item) => item.id !== document.id)]); setNotice(labels.uploadSuccess); }
-    catch (caught) { setError(uploadError(caught, lang)); void load(); }
+    catch (caught) { setError(uploadError(caught, lang)); void load({ keepError: true }); }
     finally { setUploading(false); if (inputRef.current) inputRef.current.value = ''; }
   }
 
