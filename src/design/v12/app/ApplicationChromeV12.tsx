@@ -9,6 +9,8 @@ import { ImagesV12, LibraryV12 } from '../library/LibraryV12';
 import { ProjectsV12, RecruitmentV12, RequestsV12 } from '../collab/ProjectsV12';
 import { EngiMatchV12 } from '../collab/EngiMatchV12';
 import { MessagesV12 } from '../chat/MessagesV12';
+import { ProfileV12 } from '../profile/ProfileV12';
+import { LeaderboardV12 } from '../profile/LeaderboardV12';
 import { ShellProvider, useShell } from './ShellContext';
 import { BottomNavV12, FooterV12, HeaderV12, SidebarV12 } from './ShellV12';
 
@@ -32,6 +34,8 @@ function Bridge() {
     ProjectRequests: RequestsV12,
     EngiMatch: EngiMatchV12,
     Messages: MessagesV12,
+    Profile: ProfileV12,
+    Leaderboard: LeaderboardV12,
     Header: HeaderV12,
     Sidebar: SidebarV12,
     BottomNav: BottomNavV12,

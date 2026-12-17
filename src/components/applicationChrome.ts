@@ -10,6 +10,7 @@ import type { TutorController } from './tutorController';
 import type { DocumentsController, ImagesController } from './libraryController';
 import type { EngiMatchController, ProjectsController, RecruitmentController, RequestsController } from './collabController';
 import type { ChatController } from './chatController';
+import type { LeaderboardController, ProfileController } from './profileController';
 export type DashboardChromeProps = {
  user: UserProfile; lang: Language; authenticated: boolean; userId: string | null; authLoading: boolean; account: CanonicalUser | null; accountLoading: boolean;
  gamification: GamificationState | null; gamificationStatus: 'idle'|'loading'|'ready'|'error'; quests: Record<string,Quest>;
@@ -47,6 +48,8 @@ export type ApplicationChrome = {
   ProjectRequests?: ComponentType<{ controller: RequestsController }>;
   EngiMatch?: ComponentType<EngiMatchChromeProps>;
   Messages?: ComponentType<{ controller: ChatController }>;
+  Profile?: ComponentType<{ controller: ProfileController; gamification: GamificationState | null; gamificationStatus: 'idle' | 'loading' | 'ready' | 'error'; onNavigate: (tab: string) => void }>;
+  Leaderboard?: ComponentType<{ controller: LeaderboardController; authenticated: boolean; onRequireAuth: () => void }>;
   Header: ComponentType<ChromeHeaderProps>;
   Sidebar: ComponentType<ChromeSidebarProps>;
   BottomNav: ComponentType<ChromeBottomNavProps>;

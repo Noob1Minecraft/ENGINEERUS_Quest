@@ -578,3 +578,117 @@ export function installChatFixture(language: 'ru' | 'kk' | 'en', mode: string) {
     return previous(input, init);
   };
 }
+
+/**
+ * Localhost-only Profile overlay (?profile=demo|empty|fail|slow|statsfail). SYNTHETIC account data in the
+ * exact shapes ProfileTab and the App consume (/api/me, PATCH /api/me/profile, PATCH
+ * /api/me/profile-settings, /api/profile-taxonomies, /api/profiles, /api/profiles/:id, /api/gamification).
+ * State is in memory for one page view, so saving a profile or a setting really changes what is shown.
+ *  - username "taken" → 409 username_taken; profile "Скрытый профиль" → 404 (privacy);
+ *  - empty: a fresh account (no bio, skills, achievements); fail: /api/me returns 503 (profile error);
+ *  - slow: /api/me takes 15 s (loading); statsfail: /api/gamification returns 503 (statistics error).
+ */
+export function installProfileFixture(language: 'ru' | 'kk' | 'en', mode: string) {
+  if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) throw new Error('V12 fixture requires localhost DEV');
+  const L = (ru: string, kk: string, en: string) => ({ ru, kk, en }[language]);
+  const tax = (id: string, ru: string, kk: string, en: string) => ({ id, slug: id, label_ru: ru, label_kk: kk, label_en: en });
+  const taxonomies = {
+    disciplines: [tax('d-mech', 'Машиностроение', 'Машина жасау', 'Mechanical engineering'), tax('d-civil', 'Строительство', 'Құрылыс', 'Civil engineering'), tax('d-elec', 'Электроэнергетика', 'Электр энергетикасы', 'Power engineering')],
+    skills: [tax('s-statics', 'Статика', 'Статика', 'Statics'), tax('s-strength', 'Сопротивление материалов', 'Материалдар кедергісі', 'Strength of materials'), tax('s-cad', 'CAD-моделирование', 'CAD-модельдеу', 'CAD modelling'), tax('s-fea', 'Метод конечных элементов', 'Шекті элементтер әдісі', 'Finite element analysis'), tax('s-thermo', 'Термодинамика', 'Термодинамика', 'Thermodynamics')],
+    tools: [tax('t-ansys', 'ANSYS', 'ANSYS', 'ANSYS'), tax('t-solid', 'SolidWorks', 'SolidWorks', 'SolidWorks'), tax('t-matlab', 'MATLAB', 'MATLAB', 'MATLAB'), tax('t-python', 'Python', 'Python', 'Python')],
+    interests: [tax('i-bridges', 'Мосты', 'Көпірлер', 'Bridges'), tax('i-drones', 'Беспилотники', 'Ұшқышсыз аппараттар', 'Drones'), tax('i-energy', 'Возобновляемая энергия', 'Жаңартылатын энергия', 'Renewable energy')],
+  };
+  const pick = (list: typeof taxonomies.skills, ids: string[]) => list.filter(item => ids.includes(item.id));
+  const stamp = '2026-12-13T00:00:00.000Z';
+  const ME = '00000000-0000-4000-8000-000000000011';
+  const fresh = mode === 'empty';
+  let profile = {
+    id: ME, username: fresh ? 'engineer_011' : 'aidana.s', display_name: fresh ? null : 'Айдана Серикова', avatar_url: null,
+    university_name: fresh ? null : 'Satbayev University', primary_discipline_id: fresh ? null : 'd-mech', primary_discipline: fresh ? null : taxonomies.disciplines[0],
+    bio: fresh ? null : L('Студентка 3 курса. Интересуюсь расчётом конструкций и испытаниями балок; сейчас разбираюсь с МКЭ в ANSYS.', '3-курс студенті. Құрылымдарды есептеу мен арқалықтарды сынауға қызығамын; қазір ANSYS-те ШЭӘ-ні меңгеріп жүрмін.', 'Third-year student interested in structural analysis and beam testing; currently learning FEA in ANSYS.'),
+    portfolio_url: fresh ? null : 'https://example.org/portfolio/aidana', available_for_projects: !fresh,
+    skills: fresh ? [] : pick(taxonomies.skills, ['s-statics', 's-strength', 's-fea']), tools: fresh ? [] : pick(taxonomies.tools, ['t-ansys', 't-matlab']),
+    interests: fresh ? [] : pick(taxonomies.interests, ['i-bridges']), languages: fresh ? [] : [{ language_code: 'ru', proficiency: null }, { language_code: 'kk', proficiency: null }, { language_code: 'en', proficiency: null }],
+    profile_visibility: fresh ? 'private' : 'authenticated', portfolio_visibility: fresh ? 'private' : 'authenticated', created_at: stamp, updated_at: stamp,
+  } as Record<string, unknown>;
+  let settings = { preferred_lang: language, allow_project_invitations: !fresh, allow_direct_messages: !fresh, created_at: stamp, updated_at: stamp };
+  const progress = fresh
+    ? { total_xp: 0, level: 1, streak_days: 0, longest_streak: 0, requests_count: 0, material_count: 0, patent_count: 0, modules_used: [] as string[] }
+    : { total_xp: 340, level: 3, streak_days: 2, longest_streak: 6, requests_count: 14, material_count: 2, patent_count: 1, modules_used: ['tutor', 'material', 'patent'] };
+  const completed = fresh ? [] : ['first_contact', 'material_scout'];
+  const ach = (slug: string, ru: string, kk: string, en: string, dru: string, dkk: string, den: string, xp: number, earned: string | null) => ({ slug, category: 'learning', name: { ru, kk, en }, description: { ru: dru, kk: dkk, en: den }, xp_reward: xp, earned_at: earned });
+  const gamification = {
+    progression: fresh ? { total_xp: 0, level: 1, xp_into_level: 0, xp_needed_for_next_level: 100, progress_percent: 0 } : { total_xp: 340, level: 3, xp_into_level: 40, xp_needed_for_next_level: 150, progress_percent: 27 },
+    streak: fresh ? { current: 0, longest: 0, last_active_date: null, timezone: 'Asia/Almaty' } : { current: 2, longest: 6, last_active_date: '2026-12-16', timezone: 'Asia/Almaty' },
+    daily_quests: [], weekly_quests: [],
+    achievements: [
+      ach('first-question', 'Первый вопрос', 'Алғашқы сұрақ', 'First question', 'Задан первый вопрос ИИ-Тьютору.', 'ЖИ-Тьюторға алғашқы сұрақ қойылды.', 'Asked the AI Tutor a first question.', 20, fresh ? null : '2026-12-02T09:00:00.000Z'),
+      ach('material-scout', 'Исследователь материалов', 'Материал зерттеушісі', 'Material scout', 'Выполнен первый подбор материала в MaterialSwap.', 'MaterialSwap-та алғашқы материал таңдалды.', 'Completed a first MaterialSwap selection.', 30, fresh ? null : '2026-12-09T15:30:00.000Z'),
+      ach('streak-7', 'Неделя подряд', 'Қатарынан бір апта', 'Seven-day streak', 'Активность семь дней подряд.', 'Қатарынан жеті күн белсенділік.', 'Active seven days in a row.', 50, null),
+      ach('patent-drafter', 'Патентный черновик', 'Патент жобасы', 'Patent drafter', 'Подготовлен первый черновик описания в PatentCraft.', 'PatentCraft-та алғашқы сипаттама жобасы дайындалды.', 'Prepared a first description draft in PatentCraft.', 40, null),
+    ],
+    skills: fresh ? [] : [{ skill_id: 'sk1', slug: 'statics', name: { ru: 'Статика', kk: 'Статика', en: 'Statics' }, skill_xp: 120 }, { skill_id: 'sk2', slug: 'strength', name: { ru: 'Сопротивление материалов', kk: 'Материалдар кедергісі', en: 'Strength of materials' }, skill_xp: 85 }, { skill_id: 'sk3', slug: 'materials', name: { ru: 'Материаловедение', kk: 'Материалтану', en: 'Materials science' }, skill_xp: 40 }],
+    quest_chains: [],
+  };
+  const person = (id: string, name: string, username: string, discipline: number, skills: string[], available: boolean, bio: string) => ({
+    id, username, display_name: name, avatar_url: null, university_name: null, primary_discipline: taxonomies.disciplines[discipline], primary_discipline_id: taxonomies.disciplines[discipline].id,
+    bio, portfolio_url: null, available_for_projects: available, skills: pick(taxonomies.skills, skills), tools: pick(taxonomies.tools, ['t-ansys']), interests: [], languages: [{ language_code: 'ru', proficiency: null }, { language_code: 'kk', proficiency: null }],
+  });
+  const people = fresh ? [] : [
+    person('p-arman', 'Арман Жумабеков', 'arman.zh', 0, ['s-statics', 's-fea'], true, L('Расчёт металлоконструкций, ANSYS.', 'Металл құрылымдарын есептеу, ANSYS.', 'Steel structure analysis, ANSYS.')),
+    person('p-dana', 'Дана Сериккызы', 'dana.s', 1, ['s-strength'], false, L('Мосты и железобетон.', 'Көпірлер және темірбетон.', 'Bridges and reinforced concrete.')),
+    person('p-timur', 'Тимур Ахметов', 'timur.a', 2, ['s-thermo'], true, L('Измерения и датчики.', 'Өлшеулер және датчиктер.', 'Measurements and sensors.')),
+    person('p-hidden', L('Скрытый профиль', 'Жасырын профиль', 'Hidden profile'), 'hidden.user', 0, [], false, ''),
+  ];
+  const previous = window.fetch.bind(window);
+  const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } });
+  const fail = (code: string, status: number) => json({ error: { code, message: 'Synthetic failure' } }, status);
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+  const account = () => ({ profile, private_settings: settings, progress, completed_quests: completed });
+  window.fetch = async (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.origin);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    const path = url.pathname;
+    if (url.origin !== location.origin) return previous(input, init);
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+    if (path === '/api/me' && method === 'GET') {
+      if (mode === 'slow') await wait(15_000);
+      if (mode === 'fail') return fail('demo_unavailable', 503);
+      return json(account());
+    }
+    if (path === '/api/gamification') return mode === 'statsfail' ? fail('demo_unavailable', 503) : json({ gamification });
+    if (path === '/api/profile-taxonomies') return json(taxonomies);
+    if (path === '/api/me/profile' && method === 'PATCH') {
+      await wait(500);
+      if (String(body.username).toLowerCase() === 'taken') return fail('username_taken', 409);
+      const next = { ...profile, ...body, updated_at: new Date().toISOString() } as Record<string, unknown>;
+      next.primary_discipline = taxonomies.disciplines.find(item => item.id === body.primary_discipline_id) ?? null;
+      next.skills = pick(taxonomies.skills, (body.skills ?? []).map((s: { id: string }) => s.id));
+      next.tools = pick(taxonomies.tools, (body.tools ?? []).map((s: { id: string }) => s.id));
+      next.interests = pick(taxonomies.interests, body.interests ?? []);
+      next.languages = (body.languages ?? []).map((item: { language_code: string }) => ({ language_code: item.language_code, proficiency: null }));
+      profile = next;
+      return json({ profile });
+    }
+    if (path === '/api/me/profile-settings' && method === 'PATCH') {
+      await wait(400);
+      settings = { ...settings, ...body, updated_at: new Date().toISOString() };
+      return json({ private_settings: settings });
+    }
+    if (path === '/api/profiles' && method === 'GET') {
+      await wait(400);
+      const q = (url.searchParams.get('query') ?? '').toLowerCase(), d = url.searchParams.get('discipline'), s = url.searchParams.get('skill'), a = url.searchParams.get('available') === 'true';
+      const rows = people.filter(p => (!q || `${p.display_name} ${p.username}`.toLowerCase().includes(q)) && (!d || p.primary_discipline_id === d) && (!s || p.skills.some(k => k.id === s)) && (!a || p.available_for_projects));
+      const offset = Number(url.searchParams.get('cursor') ?? 0);
+      return json({ profiles: rows.slice(offset, offset + 3), next_cursor: offset + 3 < rows.length ? String(offset + 3) : null });
+    }
+    const one = path.match(/^\/api\/profiles\/([^/]+)$/);
+    if (one && method === 'GET') {
+      await wait(300);
+      const found = people.find(p => p.id === one[1]);
+      if (!found || found.id === 'p-hidden') return fail('not_found', 404);
+      return json({ profile: found });
+    }
+    return previous(input, init);
+  };
+}

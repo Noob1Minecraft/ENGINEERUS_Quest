@@ -2,13 +2,19 @@ import React from 'react';
 import { UserProfile, Language } from '../types';
 import { TRANSLATIONS } from '../data';
 import { Trophy, Flame } from 'lucide-react';
+import type { LeaderboardController } from './profileController';
 
 interface LeaderboardTabProps {
   user: UserProfile;
   lang: Language;
+  /** DEV-only alternative presentation (V12). Receives the same demo rows and the user's counters. */
+  renderV12?: (controller: LeaderboardController) => React.ReactNode;
 }
 
-const LEADERBOARD_USERS = [
+export type LeaderboardEntry = { rank: number; name: string; xp: number; level: number; streak: number; university: string };
+export type LeaderboardText = typeof TRANSLATIONS['ru'];
+
+const LEADERBOARD_USERS: LeaderboardEntry[] = [
   { rank: 1, name: 'Арман Сериков (Satbayev Univ)', xp: 1450, level: 15, streak: 18, university: 'Satbayev' },
   { rank: 2, name: 'Алина Киимбаева (AUES)', xp: 1220, level: 13, streak: 14, university: 'AUES' },
   { rank: 3, name: 'Данияр Касымов (Nazarbayev Univ)', xp: 980, level: 10, streak: 9, university: 'NU' },
@@ -17,8 +23,9 @@ const LEADERBOARD_USERS = [
   { rank: 6, name: 'Санжар Ибраев (KBTU)', xp: 510, level: 6, streak: 4, university: 'KBTU' },
 ];
 
-export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({ user, lang }) => {
+export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({ user, lang, renderV12 }) => {
   const t = TRANSLATIONS[lang];
+  if (renderV12) return <>{renderV12({ lang, t, user, demoEntries: LEADERBOARD_USERS })}</>;
 
   return (
     <section className="eq-legacy-page eq-leaderboard eq-ranking-register" aria-labelledby="leaderboard-title">

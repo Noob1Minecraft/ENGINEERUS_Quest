@@ -7,6 +7,7 @@ import type { TutorController } from './components/tutorController';
 import type { DocumentsController, ImagesController } from './components/libraryController';
 import type { EngiMatchController, ProjectsController, RecruitmentController, RequestsController } from './components/collabController';
 import type { ChatController } from './components/chatController';
+import type { LeaderboardController, ProfileController } from './components/profileController';
 import { AppSidebar } from './components/AppSidebar';
 import { BottomNav } from './components/BottomNav';
 import { AuthModal } from './components/AuthModal';
@@ -103,6 +104,8 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
   const ProjectRequestsView = v11Chrome?.ProjectRequests;
   const EngiMatchPage = v11Chrome?.EngiMatch;
   const MessagesPage = v11Chrome?.Messages;
+  const ProfilePage = v11Chrome?.Profile;
+  const LeaderboardPage = v11Chrome?.Leaderboard;
   const auth = useAuth();
   const [lang, setLang] = useState<Language>(() => resolveStoredLanguage(localStorage.getItem('lang')));
 
@@ -376,9 +379,9 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
       <div className="eq-app__body">
         <SidebarComponent {...(v11Chrome ? { authenticated: Boolean(auth.user) } : {})} activeTab={activeTab} language={lang} onSelectTab={setActiveTab} showAdmin={adminAccess === 'allowed'} />
         <div className="eq-app__column">
-      <main id={v11Chrome ? "v11-main" : undefined} tabIndex={v11Chrome ? -1 : undefined} className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}${v11Chrome?.Dashboard && activeTab === 'home' ? ' v11-dashboard-main' : ''}${(QuestsPage && activeTab === 'quests') || (LearningPage && activeTab === 'roadmap') || (LibraryPage && activeTab === 'documents') || collabV12 ? ' v12-page-main' : ''}${TutorPage && activeTab === 'ai' ? ' v12-tutor-main' : ''}${MessagesPage && activeTab === 'messages' ? ' v12-chat-main' : ''}`}>
+      <main id={v11Chrome ? "v11-main" : undefined} tabIndex={v11Chrome ? -1 : undefined} className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}${v11Chrome?.Dashboard && activeTab === 'home' ? ' v11-dashboard-main' : ''}${(QuestsPage && activeTab === 'quests') || (LearningPage && activeTab === 'roadmap') || (LibraryPage && activeTab === 'documents') || collabV12 || (ProfilePage && activeTab === 'profile') || (LeaderboardPage && activeTab === 'leaderboard') ? ' v12-page-main' : ''}${TutorPage && activeTab === 'ai' ? ' v12-tutor-main' : ''}${MessagesPage && activeTab === 'messages' ? ' v12-chat-main' : ''}`}>
         {/* User Profile Stats Header Bar (Incorporating exact design from screenshot) */}
-        {activeTab !== 'profile' && activeTab !== 'home' && activeTab !== 'messages' && activeTab !== 'ai' && !(QuestsPage && activeTab === 'quests') && !(LearningPage && activeTab === 'roadmap') && !(LibraryPage && activeTab === 'documents') && !collabV12 && (
+        {activeTab !== 'profile' && activeTab !== 'home' && activeTab !== 'messages' && activeTab !== 'ai' && !(QuestsPage && activeTab === 'quests') && !(LearningPage && activeTab === 'roadmap') && !(LibraryPage && activeTab === 'documents') && !collabV12 && !(LeaderboardPage && activeTab === 'leaderboard') && (
           <div className="eq-context-stats">
             <Suspense fallback={<LoadingState label={featureLoadingLabel} />}>
               <ProfileStats user={user} lang={lang} onNavigateToQuest={handleNavigateToQuest} />
@@ -500,7 +503,8 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
         )}
 
         {activeTab === 'leaderboard' && (
-          <LeaderboardTab user={user} lang={lang} />
+          <LeaderboardTab user={user} lang={lang}
+            {...(LeaderboardPage ? { renderV12: (controller: LeaderboardController) => <LeaderboardPage controller={controller} authenticated={Boolean(auth.user)} onRequireAuth={() => setIsAuthOpen(true)} /> } : {})} />
         )}
 
         {activeTab === 'ai' && (
@@ -534,6 +538,7 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
             lang={lang}
             onRequireAuth={() => setIsAuthOpen(true)}
             onSignOut={auth.signOut}
+            {...(ProfilePage ? { renderV12: (controller: ProfileController) => <ProfilePage controller={controller} gamification={gamification} gamificationStatus={gamificationStatus} onNavigate={(tab) => handleNavigateToQuest(tab)} /> } : {})}
             onAccountChange={(updatedAccount) => {
               setAccount(updatedAccount);
               setUser((current) => ({
