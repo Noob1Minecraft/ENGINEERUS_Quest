@@ -8,6 +8,7 @@ import type { GamificationState } from '../gamification/gamificationApi';
 import type { BetaParticipant } from '../beta/betaApi';
 import type { TutorController } from './tutorController';
 import type { DocumentsController, ImagesController } from './libraryController';
+import type { EngiMatchController, ProjectsController, RecruitmentController, RequestsController } from './collabController';
 export type DashboardChromeProps = {
  user: UserProfile; lang: Language; authenticated: boolean; userId: string | null; authLoading: boolean; account: CanonicalUser | null; accountLoading: boolean;
  gamification: GamificationState | null; gamificationStatus: 'idle'|'loading'|'ready'|'error'; quests: Record<string,Quest>;
@@ -24,6 +25,8 @@ export type QuestsChromeProps = {
 /** V12 Documents & Images presentation: renders DocumentsTab / ImagesPanel state and handlers. */
 export type LibraryChromeProps = { controller: DocumentsController; images: ReactNode };
 export type LibraryImagesChromeProps = { controller: ImagesController };
+/** V12 standalone EngiMatch; onNavigate is App's existing navigation (e.g. to the Tutor's EngiMatch module). */
+export type EngiMatchChromeProps = { controller: EngiMatchController; onNavigate: (tab: string, module?: string) => void };
 export type TutorChromeProps = { controller: TutorController; onNavigate: (tab: string, module?: string) => void; onRequireAuth: () => void };
 /** V12 Learning & books page: static roadmap and verified book list; navigation only. */
 export type LearningChromeProps = { lang: Language; onNavigate: (tab: string, module?: string) => void };
@@ -38,6 +41,10 @@ export type ApplicationChrome = {
   Tutor?: ComponentType<TutorChromeProps>;
   Library?: ComponentType<LibraryChromeProps>;
   LibraryImages?: ComponentType<LibraryImagesChromeProps>;
+  Projects?: ComponentType<{ controller: ProjectsController }>;
+  ProjectRecruitment?: ComponentType<{ controller: RecruitmentController }>;
+  ProjectRequests?: ComponentType<{ controller: RequestsController }>;
+  EngiMatch?: ComponentType<EngiMatchChromeProps>;
   Header: ComponentType<ChromeHeaderProps>;
   Sidebar: ComponentType<ChromeSidebarProps>;
   BottomNav: ComponentType<ChromeBottomNavProps>;

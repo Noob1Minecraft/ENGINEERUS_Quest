@@ -316,3 +316,167 @@ export function installLibraryFixture(language: 'ru' | 'kk' | 'en', mode: string
     return previous(input, init);
   };
 }
+
+/**
+ * Localhost-only Projects / Recruitment / EngiMatch overlay (?collab=demo|empty|fail|slow).
+ * SYNTHETIC data in the exact API shapes the existing clients consume; mutations change the
+ * in-memory state so whole flows (create, edit, archive, roles, apply, accept, invite, withdraw,
+ * message) behave like a real backend for one page view. Nothing leaves the page.
+ *  - applying to the role "demo-role-fail" returns 500 (error state)
+ *  - mode "fail": every list read returns 500; "slow": reads take 15 s; "empty": no data.
+ */
+export function installCollabFixture(language: 'ru' | 'kk' | 'en', mode: string) {
+  if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) throw new Error('V12 fixture requires localhost DEV');
+  const ME = '00000000-0000-4000-8000-000000000011';
+  const L = (ru: string, kk: string, en: string) => ({ ru, kk, en }[language]);
+  const tax = (id: string, ru: string, kk: string, en: string) => ({ id, slug: id, label_ru: ru, label_kk: kk, label_en: en });
+  const disciplines = [tax('d-mech', 'Машиностроение', 'Машина жасау', 'Mechanical engineering'), tax('d-civil', 'Строительство', 'Құрылыс', 'Civil engineering'), tax('d-elec', 'Электротехника', 'Электротехника', 'Electrical engineering'), tax('d-soft', 'Программная инженерия', 'Бағдарламалық инженерия', 'Software engineering')];
+  const skills = [tax('s-fea', 'Расчёт МКЭ', 'АЭӘ есебі', 'FEA'), tax('s-cad', 'CAD-моделирование', 'CAD модельдеу', 'CAD modelling'), tax('s-statics', 'Статика', 'Статика', 'Statics'), tax('s-python', 'Python', 'Python', 'Python'), tax('s-arduino', 'Микроконтроллеры', 'Микроконтроллерлер', 'Microcontrollers')];
+  const taxonomies = { disciplines, skills, tools: [tax('t-solid', 'SolidWorks', 'SolidWorks', 'SolidWorks'), tax('t-ansys', 'ANSYS', 'ANSYS', 'ANSYS')], interests: [tax('i-energy', 'Энергетика', 'Энергетика', 'Energy')] };
+  const person = (id: string, name: string) => ({ id, username: name.toLowerCase().replace(/\s+/g, '.'), display_name: name, avatar_url: null });
+  const me = person(ME, L('Демо-профиль', 'Демо-профиль', 'Demo profile'));
+  const aigerim = person('p-aigerim', 'Айгерим Касымова'), arman = person('p-arman', 'Арман Жумабеков'), dana = person('p-dana', 'Дана Сериккызы'), timur = person('p-timur', 'Тимур Ахметов');
+  const day = (d: number) => new Date(Date.UTC(2026, 11, d, 9)).toISOString();
+  type P = { id: string; title: string; description: string; primary_discipline: ReturnType<typeof tax> | null; primary_discipline_id: string | null; status: string; visibility: string; owner: ReturnType<typeof person>; owner_id: string; created_at: string; updated_at: string };
+  const project = (id: string, title: string, description: string, disc: number | null, status: string, owner: ReturnType<typeof person>, d: number, visibility = 'authenticated'): P =>
+    ({ id, title, description, primary_discipline: disc === null ? null : disciplines[disc], primary_discipline_id: disc === null ? null : disciplines[disc].id, status, visibility, owner, owner_id: owner.id, created_at: day(d), updated_at: day(d) });
+  let projects: P[] = mode === 'empty' ? [] : [
+    project('pr-stand', L('Стенд для испытания балок', 'Арқалықтарды сынауға арналған стенд', 'Beam test rig'), L('Собрать стенд для трёхточечного изгиба и сравнить прогибы с расчётом МКЭ.', 'Үш нүктелі иілу стендін жинап, майысуды АЭӘ есебімен салыстыру.', 'Build a three-point bending rig and compare deflections with FEA.'), 0, 'open', me, 10),
+    project('pr-solar', L('Солнечная зарядная станция', 'Күн зарядтау станциясы', 'Solar charging station'), L('Концепция зарядной станции для кампуса.', 'Кампусқа арналған зарядтау станциясының тұжырымдамасы.', 'Concept of a campus charging station.'), 2, 'draft', me, 12, 'private'),
+    project('pr-course', L('Курсовой проект по ТММ', 'ММТ бойынша курстық жоба', 'Machine theory coursework'), L('Завершённая курсовая работа.', 'Аяқталған курстық жұмыс.', 'Completed coursework.'), 0, 'archived', me, 2),
+    project('pr-drone', L('Беспилотник для мониторинга ЛЭП', 'ЭБЖ мониторингіне арналған ұшқышсыз аппарат', 'Power-line inspection drone'), L('Нужна команда для рамы, электроники и ПО распознавания дефектов.', 'Рама, электроника және ақауларды тану БҚ үшін команда керек.', 'A team for the frame, electronics and defect-recognition software.'), 3, 'open', aigerim, 14),
+    project('pr-twin', L('Цифровой двойник насосной станции', 'Сорғы станциясының цифрлық егізі', 'Pump station digital twin'), L('Модель в реальном времени по данным датчиков.', 'Датчиктер деректері бойынша нақты уақыт моделі.', 'A real-time model from sensor data.'), 3, 'in_progress', arman, 8),
+    project('pr-bridge', L('Модель моста из ДСП', 'ЖСП көпір моделі', 'Particle-board bridge model'), L('Конкурсный мост: расчёт и испытание.', 'Конкурстық көпір: есеп және сынақ.', 'Competition bridge: calculation and testing.'), 1, 'completed', dana, 4),
+    project('pr-wind', L('Малый ветрогенератор', 'Шағын жел генераторы', 'Small wind turbine'), L('Лопасти и генератор для учебной лаборатории.', 'Оқу зертханасына арналған қалақтар мен генератор.', 'Blades and generator for a teaching lab.'), 2, 'open', timur, 15),
+    project('pr-crane', L('Расчёт козлового крана', 'Қақпалы кранды есептеу', 'Gantry crane analysis'), L('Проверка металлоконструкции на прочность.', 'Металл конструкцияны беріктікке тексеру.', 'Strength check of the steel structure.'), 1, 'open', aigerim, 6),
+  ];
+  type R = { id: string; project_id: string; title: string; description: string; discipline_id: string | null; discipline: ReturnType<typeof tax> | null; positions_total: number; positions_filled: number; positions_available: number; status: string; skills: Array<{ skill: ReturnType<typeof tax>; requirement: string; weight: number }>; created_at: string; updated_at: string };
+  const role = (id: string, projectId: string, title: string, description: string, disc: number, total: number, filled: number, status: string, skillDefs: Array<[number, string, number]>): R =>
+    ({ id, project_id: projectId, title, description, discipline_id: disciplines[disc].id, discipline: disciplines[disc], positions_total: total, positions_filled: filled, positions_available: total - filled, status, skills: skillDefs.map(([s, requirement, weight]) => ({ skill: skills[s], requirement, weight })), created_at: day(11), updated_at: day(11) });
+  let roles: R[] = mode === 'empty' ? [] : [
+    role('r-calc', 'pr-stand', L('Инженер-расчётчик', 'Есептеуші инженер', 'Analysis engineer'), L('Модель МКЭ и сравнение с экспериментом.', 'АЭӘ моделі және экспериментпен салыстыру.', 'FEA model and comparison with tests.'), 0, 2, 1, 'open', [[0, 'required', 60], [2, 'required', 30], [3, 'optional', 10]]),
+    role('r-elec', 'pr-stand', L('Инженер по измерениям', 'Өлшеу инженері', 'Instrumentation engineer'), L('Тензодатчики и сбор данных.', 'Тензодатчиктер және деректер жинау.', 'Strain gauges and data acquisition.'), 2, 1, 0, 'open', [[4, 'required', 70], [3, 'optional', 30]]),
+    role('r-tech', 'pr-stand', L('Технолог', 'Технолог', 'Manufacturing engineer'), L('Изготовление опор и оснастки.', 'Тіректер мен жабдықты дайындау.', 'Fabricating supports and fixtures.'), 0, 1, 1, 'filled', [[1, 'required', 100]]),
+    role('r-soft', 'pr-drone', L('Разработчик ПО распознавания', 'Тану БҚ әзірлеушісі', 'Recognition software developer'), L('Нейросеть для поиска дефектов изоляторов.', 'Оқшаулағыш ақауларын іздеуге арналған нейрожелі.', 'A neural network to find insulator defects.'), 3, 2, 0, 'open', [[3, 'required', 80]]),
+    role('demo-role-fail', 'pr-drone', L('Конструктор рамы', 'Рама конструкторы', 'Frame designer'), L('Лёгкая рама из композита.', 'Композиттен жасалған жеңіл рама.', 'A lightweight composite frame.'), 0, 1, 0, 'open', [[1, 'required', 60], [0, 'optional', 40]]),
+    role('r-pilot', 'pr-drone', L('Оператор БПЛА', 'ҰҰА операторы', 'Drone pilot'), L('Полевые испытания.', 'Далалық сынақтар.', 'Field tests.'), 2, 1, 0, 'closed', []),
+    role('r-twin', 'pr-twin', L('Аналитик данных', 'Деректер талдаушысы', 'Data analyst'), '', 3, 1, 0, 'open', [[3, 'required', 100]]),
+    role('r-crane', 'pr-crane', L('Расчётчик металлоконструкций', 'Металл конструкцияларын есептеуші', 'Steel structure analyst'), '', 1, 1, 0, 'open', [[2, 'required', 100]]),
+    role('r-bridge', 'pr-bridge', L('Расчётчик фермы', 'Ферма есептеушісі', 'Truss analyst'), '', 1, 1, 1, 'filled', [[2, 'required', 100]]),
+  ];
+  const roleSummary = (r: R) => { const p = projects.find(x => x.id === r.project_id)!; return { id: r.id, project_id: r.project_id, title: r.title, status: r.status, project: { id: p.id, owner_id: p.owner_id, title: p.title, status: p.status } }; };
+  type A = { id: string; project_id: string; role_id: string; applicant_id: string; applicant: ReturnType<typeof person>; note: string; status: string; created_at: string; updated_at: string; decided_at: string | null };
+  let applications: A[] = mode === 'empty' ? [] : [
+    { id: 'a-dana', project_id: 'pr-stand', role_id: 'r-calc', applicant_id: dana.id, applicant: dana, note: L('Делала МКЭ-расчёт фермы в ANSYS, могу взять модель балки.', 'ANSYS-те ферманың АЭӘ есебін жасадым, арқалық моделін ала аламын.', 'I did an FEA truss model in ANSYS and can take the beam model.'), status: 'pending', created_at: day(15), updated_at: day(15), decided_at: null },
+    { id: 'a-arman', project_id: 'pr-stand', role_id: 'r-calc', applicant_id: arman.id, applicant: arman, note: '', status: 'accepted', created_at: day(12), updated_at: day(13), decided_at: day(13) },
+    { id: 'a-me-twin', project_id: 'pr-twin', role_id: 'r-twin', applicant_id: ME, applicant: me, note: L('Работаю с Python и pandas.', 'Python және pandas-пен жұмыс істеймін.', 'I work with Python and pandas.'), status: 'pending', created_at: day(14), updated_at: day(14), decided_at: null },
+    { id: 'a-me-bridge', project_id: 'pr-bridge', role_id: 'r-bridge', applicant_id: ME, applicant: me, note: '', status: 'accepted', created_at: day(3), updated_at: day(4), decided_at: day(4) },
+  ];
+  type I = { id: string; project_id: string; role_id: string; invitee_id: string; inviter_id: string; invitee: ReturnType<typeof person>; inviter: ReturnType<typeof person>; note: string; status: string; expires_at: string; created_at: string; updated_at: string; decided_at: string | null };
+  const future = new Date(Date.now() + 6 * 86_400_000).toISOString(), past = new Date(Date.now() - 2 * 86_400_000).toISOString();
+  let invitations: I[] = mode === 'empty' ? [] : [
+    { id: 'i-timur', project_id: 'pr-stand', role_id: 'r-elec', invitee_id: timur.id, inviter_id: ME, invitee: timur, inviter: me, note: '', status: 'pending', expires_at: future, created_at: day(15), updated_at: day(15), decided_at: null },
+    { id: 'i-me-drone', project_id: 'pr-drone', role_id: 'r-soft', invitee_id: ME, inviter_id: aigerim.id, invitee: me, inviter: aigerim, note: L('Видела ваш проект по распознаванию — присоединяйтесь!', 'Тану жобаңызды көрдім — қосылыңыз!', 'I saw your recognition project — join us!'), status: 'pending', expires_at: future, created_at: day(15), updated_at: day(15), decided_at: null },
+    { id: 'i-me-old', project_id: 'pr-crane', role_id: 'r-crane', invitee_id: ME, inviter_id: aigerim.id, invitee: me, inviter: aigerim, note: '', status: 'pending', expires_at: past, created_at: day(1), updated_at: day(1), decided_at: null },
+    { id: 'i-me-twin', project_id: 'pr-twin', role_id: 'r-twin', invitee_id: ME, inviter_id: arman.id, invitee: me, inviter: arman, note: '', status: 'accepted', expires_at: future, created_at: day(5), updated_at: day(6), decided_at: day(6) },
+  ];
+  const withRole = <T extends { role_id: string }>(row: T) => { const r = roles.find(x => x.id === row.role_id); return { ...row, role: r ? roleSummary(r) : null }; };
+  const profile = (p: ReturnType<typeof person>, disc: number, uni: string) => ({ ...p, university_name: uni, primary_discipline: disciplines[disc], bio: null, portfolio_url: null, available_for_projects: true, skills: [], tools: [], interests: [] });
+  const candidates = [profile(dana, 0, 'Satbayev University'), profile(timur, 2, 'AUES'), profile(arman, 3, 'KBTU')];
+  const score = (s: number, reasons: string[], req: string[], miss: string[], opt: string[] = [], tools: string[] = []) => ({ score: s, scoring_version: 'engi-match-v1', matched_required_skills: req, missing_required_skills: miss, matched_optional_skills: opt, discipline_match: s > 60, shared_tools: tools, shared_interests: [], shared_languages: s > 70 ? ['ru', 'kk'] : [], reasons, explanation: '' });
+  const teammates = mode === 'empty' ? [] : [
+    { ...score(86, [L('Совпадает направление и оба обязательных навыка', 'Бағыт пен екі міндетті дағды сәйкес', 'Same discipline and both required skills')], [L('Расчёт МКЭ', 'АЭӘ есебі', 'FEA'), L('Статика', 'Статика', 'Statics')], [], ['Python'], ['ANSYS']), profile: candidates[0] },
+    { ...score(72, [L('Есть ключевой навык МКЭ', 'АЭӘ негізгі дағдысы бар', 'Has the key FEA skill')], [L('Расчёт МКЭ', 'АЭӘ есебі', 'FEA')], [L('Статика', 'Статика', 'Statics')]), profile: candidates[2] },
+    { ...score(41, [L('Доступен для проектов', 'Жобаларға қолжетімді', 'Available for projects')], [], [L('Расчёт МКЭ', 'АЭӘ есебі', 'FEA'), L('Статика', 'Статика', 'Statics')]), profile: candidates[1] },
+  ];
+  const projectMatches = () => mode === 'empty' ? [] : [
+    { ...score(81, [L('Python совпадает с обязательным навыком', 'Python міндетті дағдымен сәйкес', 'Python matches the required skill')], ['Python'], []), project: projects.find(p => p.id === 'pr-drone')!, role: roles.find(r => r.id === 'r-soft')! },
+    { ...score(64, [L('Близкое направление', 'Жақын бағыт', 'Related discipline')], [], [L('CAD-моделирование', 'CAD модельдеу', 'CAD modelling')]), project: projects.find(p => p.id === 'pr-drone')!, role: roles.find(r => r.id === 'demo-role-fail')! },
+    { ...score(58, [L('Python пригодится для обработки данных', 'Python деректерді өңдеуге пайдалы', 'Python helps with data processing')], ['Python'], []), project: projects.find(p => p.id === 'pr-twin')!, role: roles.find(r => r.id === 'r-twin')! },
+  ];
+  const summary = (p: P) => ({ id: p.id, title: p.title, description: p.description, primary_discipline: p.primary_discipline, status: p.status, owner: p.owner, created_at: p.created_at, updated_at: p.updated_at });
+  let counter = 0;
+  const previous = window.fetch.bind(window);
+  const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } });
+  const fail = () => json({ error: { code: 'demo_unavailable', message: 'Synthetic failure' } }, 500);
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+  const page = <T,>(rows: T[], url: URL) => { const offset = Number(url.searchParams.get('cursor') ?? 0); const limit = Number(url.searchParams.get('limit') ?? 12); const size = Math.min(limit, 4); return { items: rows.slice(offset, offset + size), next: offset + size < rows.length ? String(offset + size) : null }; };
+  const OURS = /^\/api\/(profile-taxonomies|me\/projects|projects|project-roles|project-applications|project-invitations|me\/project-applications|me\/project-invitations|profiles|direct-conversations|engimatch)/;
+  window.fetch = async (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.origin);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (url.origin !== location.origin || !OURS.test(url.pathname)) return previous(input, init);
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+    const path = url.pathname;
+    if (method === 'GET') {
+      await wait(mode === 'slow' ? 15_000 : 300);
+      if (mode === 'fail') return fail();
+      if (path === '/api/profile-taxonomies') return json(taxonomies);
+      if (path === '/api/me/projects') { const rows = projects.filter(p => p.owner_id === ME); const { items, next } = page(rows, url); return json({ projects: items, next_cursor: next }); }
+      if (path === '/api/projects') {
+        const q = (url.searchParams.get('query') ?? '').toLowerCase(), d = url.searchParams.get('discipline'), s = url.searchParams.get('status');
+        const rows = projects.filter(p => p.owner_id !== ME && ['open', 'in_progress', 'completed'].includes(p.status) && (!q || `${p.title} ${p.description}`.toLowerCase().includes(q)) && (!d || p.primary_discipline_id === d) && (!s || p.status === s)).map(summary);
+        const { items, next } = page(rows, url); return json({ projects: items, next_cursor: next });
+      }
+      let m = path.match(/^\/api\/projects\/([^/]+)$/);
+      if (m) { const p = projects.find(x => x.id === m![1]); return p ? json({ project: p.owner_id === ME ? p : summary(p) }) : json({ error: { code: 'project_not_found', message: '' } }, 404); }
+      if ((m = path.match(/^\/api\/projects\/([^/]+)\/roles$/))) return json({ roles: roles.filter(r => r.project_id === m![1]) });
+      if ((m = path.match(/^\/api\/projects\/([^/]+)\/applications$/))) return json({ applications: applications.filter(a => a.project_id === m![1]).map(withRole) });
+      if ((m = path.match(/^\/api\/projects\/([^/]+)\/invitations$/))) return json({ invitations: invitations.filter(i => i.project_id === m![1]).map(withRole) });
+      if (path === '/api/me/project-applications') return json({ applications: applications.filter(a => a.applicant_id === ME).map(withRole) });
+      if (path === '/api/me/project-invitations') return json({ invitations: invitations.filter(i => i.invitee_id === ME).map(withRole) });
+      if (path === '/api/profiles') return json({ profiles: mode === 'empty' ? [] : candidates, next_cursor: null });
+      if (path.match(/^\/api\/project-roles\/[^/]+\/matches$/)) { await wait(500); return json({ matches: teammates, scoring_version: 'engi-match-v1', candidate_pool_limited_to: 25 }); }
+      if (path === '/api/engimatch/projects') { await wait(500); return json({ matches: projectMatches(), scoring_version: 'engi-match-v1', candidate_pool_limited_to: 25 }); }
+      return previous(input, init);
+    }
+    await wait(450);
+    const now = new Date().toISOString();
+    let m: RegExpMatchArray | null;
+    if (path === '/api/projects' && method === 'POST') {
+      counter += 1;
+      const disc = disciplines.find(d => d.id === body.primary_discipline_id) ?? null;
+      const created: P = { id: `pr-new-${counter}`, title: body.title, description: body.description ?? '', primary_discipline: disc, primary_discipline_id: disc?.id ?? null, status: body.status, visibility: body.visibility, owner: me, owner_id: ME, created_at: now, updated_at: now };
+      projects = [created, ...projects]; return json({ project: created });
+    }
+    if ((m = path.match(/^\/api\/projects\/([^/]+)$/))) {
+      const p = projects.find(x => x.id === m![1]); if (!p) return fail();
+      if (method === 'PATCH') { const disc = body.primary_discipline_id !== undefined ? disciplines.find(d => d.id === body.primary_discipline_id) ?? null : p.primary_discipline; Object.assign(p, body, { primary_discipline: disc, primary_discipline_id: disc?.id ?? null, updated_at: now }); return json({ project: p }); }
+      if (method === 'DELETE') { p.status = 'archived'; p.updated_at = now; return json({ project: p, archived: true }); }
+    }
+    if ((m = path.match(/^\/api\/projects\/([^/]+)\/roles$/)) && method === 'POST') {
+      counter += 1;
+      const disc = disciplines.find(d => d.id === body.discipline_id) ?? null;
+      const created: R = { id: `r-new-${counter}`, project_id: m[1], title: body.title, description: body.description ?? '', discipline_id: disc?.id ?? null, discipline: disc, positions_total: body.positions_total, positions_filled: 0, positions_available: body.positions_total, status: 'open', skills: (body.skills ?? []).map((s: { skill_id: string; requirement: string; weight: number }) => ({ skill: skills.find(x => x.id === s.skill_id)!, requirement: s.requirement, weight: s.weight })), created_at: now, updated_at: now };
+      roles = [...roles, created]; return json({ role: created });
+    }
+    if ((m = path.match(/^\/api\/project-roles\/([^/]+)$/))) {
+      const r = roles.find(x => x.id === m![1]); if (!r) return fail();
+      if (method === 'PATCH') { const disc = disciplines.find(d => d.id === body.discipline_id) ?? null; Object.assign(r, { title: body.title, description: body.description, discipline_id: disc?.id ?? null, discipline: disc, positions_total: body.positions_total, positions_available: body.positions_total - r.positions_filled, skills: (body.skills ?? []).map((s: { skill_id: string; requirement: string; weight: number }) => ({ skill: skills.find(x => x.id === s.skill_id)!, requirement: s.requirement, weight: s.weight })) }, body.status ? { status: body.status } : {}); return json({ role: r }); }
+      if (method === 'DELETE') { r.status = 'closed'; return json({ role: r, closed: true }); }
+    }
+    if ((m = path.match(/^\/api\/project-roles\/([^/]+)\/applications$/)) && method === 'POST') {
+      if (m[1] === 'demo-role-fail') return fail();
+      const r = roles.find(x => x.id === m![1])!; counter += 1;
+      const created: A = { id: `a-new-${counter}`, project_id: r.project_id, role_id: r.id, applicant_id: ME, applicant: me, note: body.note ?? '', status: 'pending', created_at: now, updated_at: now, decided_at: null };
+      applications = [...applications, created]; return json({ application: withRole(created) });
+    }
+    if ((m = path.match(/^\/api\/project-applications\/([^/]+)\/(accept|reject|withdraw)$/))) {
+      const a = applications.find(x => x.id === m![1]); if (!a) return fail();
+      a.status = { accept: 'accepted', reject: 'rejected', withdraw: 'withdrawn' }[m[2]]!; a.decided_at = now;
+      if (m[2] === 'accept') { const r = roles.find(x => x.id === a.role_id)!; r.positions_filled += 1; r.positions_available = r.positions_total - r.positions_filled; if (r.positions_available <= 0) r.status = 'filled'; }
+      return json({ application: withRole(a) });
+    }
+    if ((m = path.match(/^\/api\/project-roles\/([^/]+)\/invitations$/)) && method === 'POST') {
+      const r = roles.find(x => x.id === m![1])!; const who = candidates.find(c => c.id === body.invitee_id)!; counter += 1;
+      const created: I = { id: `i-new-${counter}`, project_id: r.project_id, role_id: r.id, invitee_id: who.id, inviter_id: ME, invitee: person(who.id, who.display_name!), inviter: me, note: body.note ?? '', status: 'pending', expires_at: future, created_at: now, updated_at: now, decided_at: null };
+      invitations = [...invitations, created]; return json({ invitation: withRole(created) });
+    }
+    if ((m = path.match(/^\/api\/project-invitations\/([^/]+)\/(accept|reject|cancel)$/))) {
+      const i = invitations.find(x => x.id === m![1]); if (!i) return fail();
+      i.status = { accept: 'accepted', reject: 'rejected', cancel: 'cancelled' }[m[2]]!; i.decided_at = now; return json({ invitation: withRole(i) });
+    }
+    if (path === '/api/direct-conversations' && method === 'POST') return json({ conversation_id: '00000000-0000-4000-8000-0000000000c1' });
+    return previous(input, init);
+  };
+}

@@ -6,6 +6,8 @@ import { LearningV12 } from '../learning/LearningV12';
 import { QuestsV12 } from '../quests/QuestsV12';
 import { TutorV12 } from '../tutor/TutorV12';
 import { ImagesV12, LibraryV12 } from '../library/LibraryV12';
+import { ProjectsV12, RecruitmentV12, RequestsV12 } from '../collab/ProjectsV12';
+import { EngiMatchV12 } from '../collab/EngiMatchV12';
 import { ShellProvider, useShell } from './ShellContext';
 import { BottomNavV12, FooterV12, HeaderV12, SidebarV12 } from './ShellV12';
 
@@ -24,6 +26,10 @@ function Bridge() {
     Tutor: TutorV12,
     Library: LibraryV12,
     LibraryImages: ImagesV12,
+    Projects: ProjectsV12,
+    ProjectRecruitment: RecruitmentV12,
+    ProjectRequests: RequestsV12,
+    EngiMatch: EngiMatchV12,
     Header: HeaderV12,
     Sidebar: SidebarV12,
     BottomNav: BottomNavV12,

@@ -5,6 +5,7 @@ import { Header } from './components/Header';
 import type { ApplicationChrome } from './components/applicationChrome';
 import type { TutorController } from './components/tutorController';
 import type { DocumentsController, ImagesController } from './components/libraryController';
+import type { EngiMatchController, ProjectsController, RecruitmentController, RequestsController } from './components/collabController';
 import { AppSidebar } from './components/AppSidebar';
 import { BottomNav } from './components/BottomNav';
 import { AuthModal } from './components/AuthModal';
@@ -96,10 +97,16 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
   const TutorPage = v11Chrome?.Tutor;
   const LibraryPage = v11Chrome?.Library;
   const LibraryImagesView = v11Chrome?.LibraryImages;
+  const ProjectsPage = v11Chrome?.Projects;
+  const ProjectRecruitmentView = v11Chrome?.ProjectRecruitment;
+  const ProjectRequestsView = v11Chrome?.ProjectRequests;
+  const EngiMatchPage = v11Chrome?.EngiMatch;
   const auth = useAuth();
   const [lang, setLang] = useState<Language>(() => resolveStoredLanguage(localStorage.getItem('lang')));
 
   const [activeTab, setActiveTab] = useState<string>(() => window.location.pathname === '/admin' ? 'admin' : 'home');
+  // DEV-only V12 collaboration pages replace the legacy layout for these tabs.
+  const collabV12 = Boolean((ProjectsPage && ProjectRecruitmentView && ProjectRequestsView && activeTab === 'projects') || (EngiMatchPage && activeTab === 'engimatch'));
   const [isAuthOpen, setIsAuthOpen] = useState<boolean>(false);
   const [betaParticipant, setBetaParticipant] = useState<BetaParticipant | null>(null);
   const [betaParticipantStatus, setBetaParticipantStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
@@ -367,9 +374,9 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
       <div className="eq-app__body">
         <SidebarComponent {...(v11Chrome ? { authenticated: Boolean(auth.user) } : {})} activeTab={activeTab} language={lang} onSelectTab={setActiveTab} showAdmin={adminAccess === 'allowed'} />
         <div className="eq-app__column">
-      <main id={v11Chrome ? "v11-main" : undefined} tabIndex={v11Chrome ? -1 : undefined} className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}${v11Chrome?.Dashboard && activeTab === 'home' ? ' v11-dashboard-main' : ''}${(QuestsPage && activeTab === 'quests') || (LearningPage && activeTab === 'roadmap') || (LibraryPage && activeTab === 'documents') ? ' v12-page-main' : ''}${TutorPage && activeTab === 'ai' ? ' v12-tutor-main' : ''}`}>
+      <main id={v11Chrome ? "v11-main" : undefined} tabIndex={v11Chrome ? -1 : undefined} className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}${v11Chrome?.Dashboard && activeTab === 'home' ? ' v11-dashboard-main' : ''}${(QuestsPage && activeTab === 'quests') || (LearningPage && activeTab === 'roadmap') || (LibraryPage && activeTab === 'documents') || collabV12 ? ' v12-page-main' : ''}${TutorPage && activeTab === 'ai' ? ' v12-tutor-main' : ''}`}>
         {/* User Profile Stats Header Bar (Incorporating exact design from screenshot) */}
-        {activeTab !== 'profile' && activeTab !== 'home' && activeTab !== 'messages' && activeTab !== 'ai' && !(QuestsPage && activeTab === 'quests') && !(LearningPage && activeTab === 'roadmap') && !(LibraryPage && activeTab === 'documents') && (
+        {activeTab !== 'profile' && activeTab !== 'home' && activeTab !== 'messages' && activeTab !== 'ai' && !(QuestsPage && activeTab === 'quests') && !(LearningPage && activeTab === 'roadmap') && !(LibraryPage && activeTab === 'documents') && !collabV12 && (
           <div className="eq-context-stats">
             <Suspense fallback={<LoadingState label={featureLoadingLabel} />}>
               <ProfileStats user={user} lang={lang} onNavigateToQuest={handleNavigateToQuest} />
@@ -545,11 +552,17 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
             lang={lang}
             onRequireAuth={() => setIsAuthOpen(true)}
             onOpenConversation={(conversationId) => { setSelectedDirectConversation(conversationId); setActiveTab('messages'); }}
+            {...(ProjectsPage && ProjectRecruitmentView && ProjectRequestsView ? { renderV12: {
+              projects: (controller: ProjectsController) => <ProjectsPage controller={controller} />,
+              recruitment: (controller: RecruitmentController) => <ProjectRecruitmentView controller={controller} />,
+              requests: (controller: RequestsController) => <ProjectRequestsView controller={controller} />,
+            } } : {})}
           />
         )}
 
         {activeTab === 'engimatch' && (
-          <EngiMatchTab authenticated={Boolean(auth.user)} lang={lang} onRequireAuth={() => setIsAuthOpen(true)} />
+          <EngiMatchTab authenticated={Boolean(auth.user)} lang={lang} onRequireAuth={() => setIsAuthOpen(true)}
+            {...(EngiMatchPage ? { renderV12: (controller: EngiMatchController) => <EngiMatchPage controller={controller} onNavigate={handleNavigateToQuest} /> } : {})} />
         )}
 
         {activeTab === 'messages' && (

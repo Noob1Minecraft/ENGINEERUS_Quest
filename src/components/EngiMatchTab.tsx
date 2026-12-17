@@ -4,8 +4,12 @@ import type { EngiMatchProject, EngiMatchTeammate, Language, MyProject, ProjectR
 import { findProjectMatches, findTeammates } from '../engimatch/engimatchApi';
 import { applyToProjectRole, inviteToProjectRole, listMyProjects, listProjectRoles } from '../projects/projectApi';
 import { Button, EmptyState, LoadingState } from './ui';
+import type { EngiMatchController } from './collabController';
 
-type Props = { authenticated: boolean; lang: Language; onRequireAuth: () => void };
+type Props = { authenticated: boolean; lang: Language; onRequireAuth: () => void;
+  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
+  renderV12?: (controller: EngiMatchController) => React.ReactNode;
+};
 const COPY = {
   ru: {
     title: 'EngiMatch', subtitle: 'Подбор реальных участников и открытых ролей по инженерному профилю.', teammate: 'Найти участника', project: 'Найти проект',
@@ -30,6 +34,8 @@ const COPY = {
   },
 } satisfies Record<Language, Record<string, string>>;
 
+export type EngiMatchCopy = typeof COPY['ru'];
+
 function errorText(lang: Language): string {
   return lang === 'ru'
     ? 'Не удалось обновить подбор. Повторите позже.'
@@ -42,7 +48,7 @@ function fitScore(candidate: EngiMatchTeammate | EngiMatchProject): number {
   return Math.round(candidate.score);
 }
 
-export function EngiMatchTab({ authenticated, lang, onRequireAuth }: Props) {
+export function EngiMatchTab({ authenticated, lang, onRequireAuth, renderV12 }: Props) {
   const copy = COPY[lang];
   const [mode, setMode] = useState<'teammate' | 'project'>('teammate');
   const [projects, setProjects] = useState<MyProject[]>([]);
@@ -78,6 +84,16 @@ export function EngiMatchTab({ authenticated, lang, onRequireAuth }: Props) {
   async function invite(match: EngiMatchTeammate): Promise<void> { const id = match.profile.id; if (actingRef.current.has(id) || acted.has(id)) return; actingRef.current.add(id); setActing((current) => new Set(current).add(id)); setError(''); try { await inviteToProjectRole(roleId, id, 'EngiMatch verified match'); setActed((current) => new Set(current).add(id)); await loadTeammates(); } catch { setError(errorText(lang)); } finally { actingRef.current.delete(id); setActing((current) => { const next = new Set(current); next.delete(id); return next; }); } }
   async function apply(match: EngiMatchProject): Promise<void> { const id = match.role.id; if (actingRef.current.has(id) || acted.has(id)) return; actingRef.current.add(id); setActing((current) => new Set(current).add(id)); setError(''); try { await applyToProjectRole(id, 'EngiMatch verified match'); setActed((current) => new Set(current).add(id)); await loadProjects(); } catch { setError(errorText(lang)); } finally { actingRef.current.delete(id); setActing((current) => { const next = new Set(current); next.delete(id); return next; }); } }
 
+  if (renderV12) {
+    const controller: EngiMatchController = {
+      lang, copy, authenticated, requireAuth: onRequireAuth, mode, setMode, projects, projectId, setProjectId,
+      roles, roleId, setRoleId: (id) => { setRoleId(id); setSearched(false); },
+      teammates, projectMatches, loading, searched, error, acted, acting,
+      findTeammates: () => { void loadTeammates(); }, reloadProjects: () => { void loadProjects(); },
+      invite: (match) => { void invite(match); }, apply: (match) => { void apply(match); },
+    };
+    return <>{renderV12(controller)}</>;
+  }
   if (!authenticated) return <section className="eq-collab-guest"><UsersRound aria-hidden="true" /><p>{copy.signIn}</p><Button onClick={onRequireAuth}>{copy.signInAction}</Button></section>;
   const rows = mode === 'teammate' ? teammates : projectMatches;
   return <section className="eq-match-workspace" aria-labelledby="engimatch-title">
