@@ -15,7 +15,8 @@ import { QuestsV12 } from '../../src/design/v12/quests/QuestsV12';
 import { LearningV12 } from '../../src/design/v12/learning/LearningV12';
 import { categoryCounts, filterBooks, roadmapStages } from '../../src/design/v12/learning/learningModel';
 
-const read = (file: string) => readFileSync(path.resolve(file), 'utf8');
+// Line endings normalised: with core.autocrlf the working copy may be CRLF.
+const read = (file: string) => readFileSync(path.resolve(file), 'utf8').replace(/\r\n/g, '\n');
 const dom = (element: React.ReactElement) => new JSDOM(renderToStaticMarkup(element)).window.document;
 const noop = () => undefined;
 const user = (overrides: Partial<UserProfile> = {}): UserProfile => ({

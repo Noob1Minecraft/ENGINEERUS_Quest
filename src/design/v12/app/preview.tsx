@@ -11,6 +11,7 @@ import './pages.css';
 import '../quests/quests.css';
 import '../learning/learning-page.css';
 import '../tutor/tutor.css';
+import '../library/library.css';
 
 // DEV-only, localhost-only entry for the V12 shell. Production builds and the
 // default "/" entry never import it; App is unchanged and owns all behaviour.
@@ -31,6 +32,8 @@ async function start() {
     const fixtureLanguage = language === 'kk' || language === 'en' ? language : 'ru';
     if (params.get('tutor') === 'demo') overlays.installTutorFixture(fixtureLanguage, { attachFail: params.get('attach') === 'fail' });
     if (params.get('saved') === 'demo' && fixture !== 'guest') await overlays.installSavedNotesFixture(fixtureLanguage);
+    const libraryMode = params.get('library');
+    if (libraryMode && ['demo', 'empty', 'fail', 'slow'].includes(libraryMode)) overlays.installLibraryFixture(fixtureLanguage, libraryMode);
   }
   // ?theme= overrides the stored preference for this page view only (nothing is written).
   const theme = params.get('theme');

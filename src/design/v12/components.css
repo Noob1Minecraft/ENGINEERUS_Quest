@@ -516,6 +516,8 @@
 .v12-scroll-locked { overflow: hidden; }
 
 .v12-dialog {
+  /* Explicit centring: app-wide resets (Tailwind preflight) remove the UA dialog margin. */
+  margin: auto;
   max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 32px);
   padding: 0;

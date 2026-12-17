@@ -14,7 +14,8 @@ import { Showcase } from '../../src/design/v12/showcase/Showcase';
 import { LANGUAGE_SAMPLES, SHOWCASE_COPY, type ShowcaseLanguage } from '../../src/design/v12/showcase/showcaseCopy';
 
 const root = path.resolve('.');
-const read = (file: string) => readFileSync(path.resolve(root, file), 'utf8');
+// Line endings normalised: with core.autocrlf the working copy may be CRLF.
+const read = (file: string) => readFileSync(path.resolve(root, file), 'utf8').replace(/\r\n/g, '\n');
 const V12 = 'src/design/v12';
 const CSS_FILES = ['tokens.css', 'base.css', 'components.css', 'learning.css'].map(name => `${V12}/${name}`);
 const html = (element: React.ReactElement) => renderToStaticMarkup(element);

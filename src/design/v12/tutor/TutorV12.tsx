@@ -160,7 +160,7 @@ export function TutorV12({ controller: c, onNavigate, onRequireAuth }: Props) {
         footer={<><Button variant="secondary" onClick={c.closeManagement}>{t.cancel}</Button><Button variant="primary" loading={c.mutationPending} onClick={c.rename.submit}>{t.save}</Button></>}
       >
         <form onSubmit={event => { event.preventDefault(); c.rename.submit(); }}>
-          <Input label={t.titleLabel} value={c.rename.title} maxLength={200} onChange={event => c.rename.setTitle(event.target.value)} autoFocus />
+          <Input label={t.titleLabel} value={c.rename.title} maxLength={200} onChange={event => c.rename.setTitle(event.target.value)} data-autofocus />
         </form>
       </Dialog>
       <Dialog
@@ -171,7 +171,7 @@ export function TutorV12({ controller: c, onNavigate, onRequireAuth }: Props) {
         description={t.deleteBody}
         closeLabel={t.close}
         size="sm"
-        footer={<><Button variant="secondary" autoFocus onClick={c.closeManagement}>{t.cancel}</Button><Button variant="danger" leadingIcon={<Trash2 />} loading={c.mutationPending} onClick={confirmDelete}>{t.confirmDelete}</Button></>}
+        footer={<><Button variant="secondary" data-autofocus onClick={c.closeManagement}>{t.cancel}</Button><Button variant="danger" leadingIcon={<Trash2 />} loading={c.mutationPending} onClick={confirmDelete}>{t.confirmDelete}</Button></>}
       />
     </div>
   );

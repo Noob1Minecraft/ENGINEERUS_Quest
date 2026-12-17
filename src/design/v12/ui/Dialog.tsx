@@ -49,6 +49,9 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
         if (!shown.current) returnFocus.current = document.activeElement as HTMLElement | null;
         if (typeof dialog.showModal === 'function') dialog.showModal();
         else dialog.setAttribute('open', '');
+        // React's autoFocus does not emit the HTML attribute that showModal() honours; a
+        // [data-autofocus] control (e.g. Cancel in a destructive confirmation) takes initial focus.
+        dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
       }
       shown.current = true;
       document.documentElement.classList.add('v12-scroll-locked');

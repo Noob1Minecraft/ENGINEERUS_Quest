@@ -31,6 +31,11 @@
 @source not "../docs/design/v12-phase4a.md";
 @source not "../docs/design/v12-phase4b.md";
 @source not "../docs/design/v12-phase4c.md";
+@source not "../docs/design/v12-library-inventory.md";
+@source not "../docs/design/v12-phase5.md";
+@source not "../tests/v12-library.test.ts";
+@source not "../tests/fixtures/v12-library.cases.tsx";
+@source not "./components/libraryController.ts";
 @source not "./components/tutorController.ts";
 
 :root {

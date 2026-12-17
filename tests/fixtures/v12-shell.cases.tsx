@@ -20,7 +20,8 @@ import { GLOSSARY, POINT } from '../../src/design/v12/glossary';
 import { SHOWCASE_COPY } from '../../src/design/v12/showcase/showcaseCopy';
 
 const root = path.resolve('.');
-const read = (file: string) => readFileSync(path.resolve(root, file), 'utf8');
+// Line endings normalised: with core.autocrlf the working copy may be CRLF.
+const read = (file: string) => readFileSync(path.resolve(root, file), 'utf8').replace(/\r\n/g, '\n');
 const dom = (element: React.ReactElement) => new JSDOM(renderToStaticMarkup(element)).window.document;
 const shell = (element: React.ReactElement) => dom(<ShellProvider initialTheme="light">{element}</ShellProvider>);
 const noop = () => undefined;

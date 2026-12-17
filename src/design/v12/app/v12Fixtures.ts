@@ -228,3 +228,91 @@ export async function installSavedNotesFixture(language: 'ru' | 'kk' | 'en') {
     id: `demo-note-${i + 1}`, module, query: `${tag} ${q[i]}`, response: a[i], savedAt: new Date(Date.UTC(2026, 11, 15 - i, 8 + i)).toISOString(),
   })));
 }
+
+/**
+ * Localhost-only Documents & Images overlay (?library=demo|empty|fail|slow). SYNTHETIC files in the
+ * exact API shapes; state lives in memory for the page view so uploads and deletes behave like a real
+ * library. Error paths use the server's real error codes:
+ *  - upload a file whose name contains "quota"  -> 409 document_quota_exceeded / image_quota_exceeded
+ *  - "dims" (image)                                -> 422 image_dimensions_too_large
+ *  - "broken"                                      -> 422 processing_failed / invalid_image
+ *  - "processing" in the name                      -> uploaded but still processing
+ *  - deleting the document "demo-doc-locked"       -> 500 (delete error, file stays)
+ *  - mode "fail": lists return 500; "slow": lists take 15 s (loading state); "empty": no files.
+ */
+export function installLibraryFixture(language: 'ru' | 'kk' | 'en', mode: string) {
+  if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) throw new Error('V12 fixture requires localhost DEV');
+  const n = {
+    ru: { d: ['Сопромат — лекция 4.pdf', 'Задание по статике.docx', 'Конспект — фермы.md', 'Скан чертежа узла.pdf', 'Отчёт по лабораторной 2.pdf', 'Протокол испытаний.pdf', 'Методичка ТММ.txt'], i: ['Схема балки.png', 'Эпюра моментов.jpg', 'Узел фермы.webp', 'Чертёж опоры.png', 'Фото стенда.jpg', 'Схема цепи.png', 'Деталь вала.png', 'Разрез редуктора.jpg'] },
+    kk: { d: ['Материалдар кедергісі — 4-дәріс.pdf', 'Статика тапсырмасы.docx', 'Конспект — фермалар.md', 'Түйін сызбасының сканы.pdf', '2-зертханалық есеп.pdf', 'Сынақ хаттамасы.pdf', 'МТМ әдістемесі.txt'], i: ['Арқалық сызбасы.png', 'Момент эпюрасы.jpg', 'Ферма түйіні.webp', 'Тірек сызбасы.png', 'Стенд фотосы.jpg', 'Тізбек сызбасы.png', 'Білік бөлшегі.png', 'Редуктор қимасы.jpg'] },
+    en: { d: ['Strength of materials — lecture 4.pdf', 'Statics assignment.docx', 'Notes — trusses.md', 'Joint drawing scan.pdf', 'Lab report 2.pdf', 'Test protocol.pdf', 'Machine theory guide.txt'], i: ['Beam diagram.png', 'Moment diagram.jpg', 'Truss joint.webp', 'Support drawing.png', 'Test rig photo.jpg', 'Circuit diagram.png', 'Shaft detail.png', 'Gearbox section.jpg'] },
+  }[language];
+  const day = (d: number, h = 9) => new Date(Date.UTC(2026, 11, d, h)).toISOString();
+  const doc = (id: string, name: string, type: string, mime: string, size: number, status: string, pages: number | null, d: number, issue: string | null = null) =>
+    ({ id, original_filename: name, file_type: type, mime_type: mime, size_bytes: size, status, page_count: pages, issue, created_at: day(d), processed_at: status === 'ready' ? day(d) : null });
+  let documents = mode === 'empty' ? [] : [
+    doc('demo-doc-1', n.d[0], 'pdf', 'application/pdf', 2_480_000, 'ready', 18, 15),
+    doc('demo-doc-2', n.d[1], 'docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 86_000, 'ready', 3, 14),
+    doc('demo-doc-3', n.d[2], 'markdown', 'text/markdown', 9_400, 'ready', null, 13),
+    doc('demo-doc-4', n.d[3], 'pdf', 'application/pdf', 5_100_000, 'failed', null, 12, 'ocr_required'),
+    doc('demo-doc-5', n.d[4], 'pdf', 'application/pdf', 1_250_000, 'processing', null, 16),
+    doc('demo-doc-locked', n.d[5], 'pdf', 'application/pdf', 640_000, 'ready', 7, 10),
+    doc('demo-doc-7', n.d[6], 'txt', 'text/plain', 31_000, 'uploaded', null, 16),
+  ];
+  const img = (i: number, w: number, h: number, mime: string, status = 'ready', d = 6 + i) => ({ id: `demo-lib-img-${i}`, original_filename: n.i[i - 1], mime_type: mime, size_bytes: 140_000 + i * 53_000, width: w, height: h, status, issue: status === 'failed' ? 'processing_failed' : null, created_at: day(d), processed_at: status === 'ready' ? day(d) : null });
+  let images = mode === 'empty' ? [] : [
+    img(1, 1600, 900, 'image/png'), img(2, 1280, 720, 'image/jpeg'), img(3, 1024, 1024, 'image/webp'), img(4, 900, 1400, 'image/png'),
+    img(5, 4032, 3024, 'image/jpeg', 'processing'), img(6, 1920, 1080, 'image/png', 'failed'), img(7, 2400, 800, 'image/png'), img(8, 1600, 1200, 'image/jpeg'),
+  ];
+  const PAGE = 6;
+  let counter = 0;
+  const previous = window.fetch.bind(window);
+  const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } });
+  const err = (status: number, code: string) => json({ error: { code, message: `Synthetic ${code}` } }, status);
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+  window.fetch = async (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.origin);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (url.origin !== location.origin) return previous(input, init);
+    const isDocs = url.pathname === '/api/documents' || url.pathname.startsWith('/api/documents/');
+    const isImgs = url.pathname === '/api/images' || url.pathname.startsWith('/api/images/');
+    if (!isDocs && !isImgs) return previous(input, init);
+    if (method === 'GET') {
+      await wait(mode === 'slow' ? 15_000 : 350);
+      if (mode === 'fail') return err(500, 'demo_unavailable');
+      if (isDocs) return json({ documents });
+      const offset = Number(url.searchParams.get('cursor') ?? 0);
+      const items = images.slice(offset, offset + PAGE);
+      return json({ items, next_cursor: offset + PAGE < images.length ? String(offset + PAGE) : null });
+    }
+    if (method === 'POST') {
+      const file = init?.body instanceof FormData ? init.body.get('file') : null;
+      if (!(file instanceof File)) return err(400, 'invalid_upload');
+      await wait(1600);
+      if (/quota/i.test(file.name)) return err(409, isDocs ? 'document_quota_exceeded' : 'image_quota_exceeded');
+      if (isImgs && /dims/i.test(file.name)) return err(422, 'image_dimensions_too_large');
+      if (/broken/i.test(file.name)) return err(422, isDocs ? 'processing_failed' : 'invalid_image');
+      counter += 1;
+      const status = /processing/i.test(file.name) ? 'processing' : 'ready';
+      if (isDocs) {
+        const extension = file.name.split('.').pop()?.toLowerCase() ?? 'pdf';
+        const created = doc(`demo-up-doc-${counter}`, file.name, extension === 'md' ? 'markdown' : extension, file.type || 'application/octet-stream', file.size, status, status === 'ready' ? 1 : null, 17);
+        created.created_at = new Date().toISOString();
+        documents = [created, ...documents];
+        return json({ document: created });
+      }
+      const created = { id: `demo-up-img-${counter}`, original_filename: file.name, mime_type: file.type, size_bytes: file.size, width: 1200, height: 800, status, issue: null, created_at: new Date().toISOString(), processed_at: null };
+      images = [created, ...images];
+      return json({ image: created });
+    }
+    if (method === 'DELETE') {
+      await wait(500);
+      const id = decodeURIComponent(url.pathname.split('/').pop() ?? '');
+      if (id === 'demo-doc-locked') return err(500, 'demo_delete_failed');
+      if (isDocs) documents = documents.filter(item => item.id !== id);
+      else images = images.filter(item => item.id !== id);
+      return new Response(null, { status: 204 });
+    }
+    return previous(input, init);
+  };
+}
