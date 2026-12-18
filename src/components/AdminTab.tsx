@@ -14,6 +14,7 @@ import {
   type AdminUserSearchResult,
 } from '../admin/adminApi';
 import { Button, EmptyState, ErrorState, LoadingState } from './ui';
+import type { AdminController } from './adminController';
 
 const copy = {
   ru: {
@@ -45,13 +46,19 @@ const copy = {
   },
 } as const;
 
+export type AdminCopy = (typeof copy)[keyof typeof copy];
+
 type Section = 'feedback' | 'admins';
 
 function displayName(value: { display_name: string | null; username: string | null; user_id?: string; submitter_id?: string }): string {
   return value.display_name || value.username || `Engineer ${(value.user_id || value.submitter_id || '').slice(0, 8)}`;
 }
 
-export function AdminTab({ lang, currentUserId }: { lang: Language; currentUserId: string }) {
+export function AdminTab({ lang, currentUserId, renderV12 }: {
+  lang: Language; currentUserId: string;
+  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
+  renderV12?: (controller: AdminController) => React.ReactNode;
+}) {
   const t = copy[lang];
   const [section, setSection] = useState<Section>('feedback');
   const [feedback, setFeedback] = useState<AdminFeedback[]>([]);
@@ -113,8 +120,8 @@ export function AdminTab({ lang, currentUserId }: { lang: Language; currentUserI
     finally { setBusyId(null); }
   };
 
-  const revoke = async (userId: string) => {
-    if (!window.confirm(t.confirmRevoke)) return;
+  // The request part of revoking; runs only after explicit confirmation (legacy: window.confirm; V12: dialog).
+  const revokeConfirmed = async (userId: string) => {
     setBusyId(userId); setActionError(null); setNotice(null);
     try {
       await revokeAdmin(userId);
@@ -124,6 +131,23 @@ export function AdminTab({ lang, currentUserId }: { lang: Language; currentUserI
     } catch { setActionError(t.actionError); }
     finally { setBusyId(null); }
   };
+
+  const revoke = async (userId: string) => {
+    if (!window.confirm(t.confirmRevoke)) return;
+    await revokeConfirmed(userId);
+  };
+
+  if (renderV12) {
+    const controller: AdminController = {
+      lang, copy: t, currentUserId, section, setSection, status, reload: () => { void load(); },
+      feedback, selectedFeedbackId, selectFeedback: setSelectedFeedbackId, selectedFeedback,
+      changeFeedbackStatus: (item, next) => { void changeFeedbackStatus(item, next); },
+      admins, query, setQuery, results, searching, search: (event) => { void search(event); },
+      promote: (userId) => { void promote(userId); }, revokeConfirmed: (userId) => { void revokeConfirmed(userId); },
+      busyId, actionError, notice,
+    };
+    return <>{renderV12(controller)}</>;
+  }
 
   if (status === 'loading') return <LoadingState label={t.loading} />;
   if (status === 'error') return <ErrorState title={t.error} action={<Button variant="secondary" onClick={() => void load()}>{t.retry}</Button>} />;

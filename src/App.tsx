@@ -9,6 +9,7 @@ import type { EngiMatchController, ProjectsController, RecruitmentController, Re
 import type { ChatController } from './components/chatController';
 import type { LeaderboardController, ProfileController } from './components/profileController';
 import type { AuthController, FeedbackController } from './components/authController';
+import type { AdminController } from './components/adminController';
 import { AppSidebar } from './components/AppSidebar';
 import { BottomNav } from './components/BottomNav';
 import { AuthModal } from './components/AuthModal';
@@ -109,6 +110,8 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
   const LeaderboardPage = v11Chrome?.Leaderboard;
   const AuthDialogView = v11Chrome?.AuthDialog;
   const FeedbackDialogView = v11Chrome?.FeedbackDialog;
+  const AdminPage = v11Chrome?.Admin;
+  const AdminGateView = v11Chrome?.AdminGate;
   const auth = useAuth();
   const [lang, setLang] = useState<Language>(() => resolveStoredLanguage(localStorage.getItem('lang')));
 
@@ -382,9 +385,9 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
       <div className="eq-app__body">
         <SidebarComponent {...(v11Chrome ? { authenticated: Boolean(auth.user) } : {})} activeTab={activeTab} language={lang} onSelectTab={setActiveTab} showAdmin={adminAccess === 'allowed'} />
         <div className="eq-app__column">
-      <main id={v11Chrome ? "v11-main" : undefined} tabIndex={v11Chrome ? -1 : undefined} className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}${v11Chrome?.Dashboard && activeTab === 'home' ? ' v11-dashboard-main' : ''}${(QuestsPage && activeTab === 'quests') || (LearningPage && activeTab === 'roadmap') || (LibraryPage && activeTab === 'documents') || collabV12 || (ProfilePage && activeTab === 'profile') || (LeaderboardPage && activeTab === 'leaderboard') ? ' v12-page-main' : ''}${TutorPage && activeTab === 'ai' ? ' v12-tutor-main' : ''}${MessagesPage && activeTab === 'messages' ? ' v12-chat-main' : ''}`}>
+      <main id={v11Chrome ? "v11-main" : undefined} tabIndex={v11Chrome ? -1 : undefined} className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}${v11Chrome?.Dashboard && activeTab === 'home' ? ' v11-dashboard-main' : ''}${(QuestsPage && activeTab === 'quests') || (LearningPage && activeTab === 'roadmap') || (LibraryPage && activeTab === 'documents') || collabV12 || (ProfilePage && activeTab === 'profile') || (LeaderboardPage && activeTab === 'leaderboard') || (AdminGateView && activeTab === 'admin') ? ' v12-page-main' : ''}${TutorPage && activeTab === 'ai' ? ' v12-tutor-main' : ''}${MessagesPage && activeTab === 'messages' ? ' v12-chat-main' : ''}`}>
         {/* User Profile Stats Header Bar (Incorporating exact design from screenshot) */}
-        {activeTab !== 'profile' && activeTab !== 'home' && activeTab !== 'messages' && activeTab !== 'ai' && !(QuestsPage && activeTab === 'quests') && !(LearningPage && activeTab === 'roadmap') && !(LibraryPage && activeTab === 'documents') && !collabV12 && !(LeaderboardPage && activeTab === 'leaderboard') && (
+        {activeTab !== 'profile' && activeTab !== 'home' && activeTab !== 'messages' && activeTab !== 'ai' && !(QuestsPage && activeTab === 'quests') && !(LearningPage && activeTab === 'roadmap') && !(LibraryPage && activeTab === 'documents') && !collabV12 && !(LeaderboardPage && activeTab === 'leaderboard') && !(AdminGateView && activeTab === 'admin') && (
           <div className="eq-context-stats">
             <Suspense fallback={<LoadingState label={featureLoadingLabel} />}>
               <ProfileStats user={user} lang={lang} onNavigateToQuest={handleNavigateToQuest} />
@@ -591,10 +594,18 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
             } : {})} />
         )}
 
-        {activeTab === 'admin' && (
+        {/* V12 (DEV slot) only presents App's access states; AdminTab still mounts only when auth.user && allowed. */}
+        {activeTab === 'admin' && AdminGateView && !(auth.user && adminAccess === 'allowed') && (
+          <AdminGateView
+            state={!auth.user ? 'guest' : adminAccess === 'loading' || adminAccess === 'idle' ? 'loading' : adminAccess === 'error' ? 'error' : 'denied'}
+            lang={lang} onSignIn={() => setIsAuthOpen(true)} onRetry={() => void checkAdminAccess()}
+          />
+        )}
+        {activeTab === 'admin' && !(AdminGateView && !(auth.user && adminAccess === 'allowed')) && (
           !auth.user ? <ErrorState title={lang === 'ru' ? 'Войдите в аккаунт' : lang === 'kk' ? 'Аккаунтқа кіріңіз' : 'Sign in required'} description={lang === 'ru' ? 'Административная панель доступна только после входа.' : lang === 'kk' ? 'Әкімшілік панельге кіру үшін аккаунтқа кіріңіз.' : 'The admin panel is available only after sign-in.'} action={<button type="button" className="eq-button eq-button--primary" onClick={() => setIsAuthOpen(true)}>{lang === 'ru' ? 'Войти' : lang === 'kk' ? 'Кіру' : 'Sign in'}</button>} />
             : adminAccess === 'loading' || adminAccess === 'idle' ? <LoadingState label={lang === 'ru' ? 'Проверяем доступ…' : lang === 'kk' ? 'Қолжетімділік тексерілуде…' : 'Checking access…'} />
-              : adminAccess === 'allowed' ? <AdminTab lang={lang} currentUserId={auth.user.id} />
+              : adminAccess === 'allowed' ? <AdminTab lang={lang} currentUserId={auth.user.id}
+                {...(AdminPage ? { renderV12: (controller: AdminController) => <AdminPage controller={controller} /> } : {})} />
                 : adminAccess === 'error' ? <ErrorState title={lang === 'ru' ? 'Не удалось проверить доступ' : lang === 'kk' ? 'Қолжетімділікті тексеру мүмкін болмады' : 'Could not verify access'} action={<button type="button" className="eq-button eq-button--secondary" onClick={() => void checkAdminAccess()}>{lang === 'ru' ? 'Повторить' : lang === 'kk' ? 'Қайталау' : 'Try again'}</button>} />
                   : <ErrorState title={lang === 'ru' ? 'Нет доступа' : lang === 'kk' ? 'Қолжетімділік жоқ' : 'Access denied'} description={lang === 'ru' ? 'Для этого раздела нужна роль администратора.' : lang === 'kk' ? 'Бұл бөлім үшін әкімші рөлі қажет.' : 'An administrator role is required for this area.'} />
         )}

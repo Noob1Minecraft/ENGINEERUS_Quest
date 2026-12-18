@@ -12,6 +12,7 @@ import { MessagesV12 } from '../chat/MessagesV12';
 import { ProfileV12 } from '../profile/ProfileV12';
 import { LeaderboardV12 } from '../profile/LeaderboardV12';
 import { AuthDialogV12, FeedbackDialogV12 } from '../auth/AuthDialogsV12';
+import { AdminGateV12, AdminV12 } from '../admin/AdminV12';
 import { ShellProvider, useShell } from './ShellContext';
 import { BottomNavV12, FooterV12, HeaderV12, SidebarV12 } from './ShellV12';
 
@@ -39,6 +40,8 @@ function Bridge() {
     Leaderboard: LeaderboardV12,
     AuthDialog: AuthDialogV12,
     FeedbackDialog: FeedbackDialogV12,
+    Admin: AdminV12,
+    AdminGate: AdminGateV12,
     Header: HeaderV12,
     Sidebar: SidebarV12,
     BottomNav: BottomNavV12,

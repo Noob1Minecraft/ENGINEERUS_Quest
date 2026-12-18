@@ -746,3 +746,89 @@ export function installFeedbackFailure() {
     return previous(input, init);
   };
 }
+
+/**
+ * Localhost-only Admin overlay (?admin=demo|empty|fail|slow|accessfail|accessslow). SYNTHETIC feedback,
+ * administrators and users in the exact API shapes AdminTab consumes. Like the real server, every data
+ * endpoint answers 403 admin_forbidden unless the fixture role is "admin" (?fixture=admin), and revoking
+ * the last administrator answers 409 last_admin_required. No real account is involved.
+ *  - empty: no feedback; fail: data endpoints 503; slow: data endpoints wait 15 s;
+ *  - accessfail: GET /api/admin/access 503 (App's "could not verify" state); accessslow: it waits 15 s.
+ */
+export function installAdminFixture(language: 'ru' | 'kk' | 'en', mode: string, role: string) {
+  if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) throw new Error('V12 fixture requires localhost DEV');
+  const L = (ru: string, kk: string, en: string) => ({ ru, kk, en }[language]);
+  const ME = '00000000-0000-4000-8000-000000000011';
+  const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`;
+  const ago = (days: number, hours = 0) => new Date(Date.now() - days * 86_400_000 - hours * 3_600_000).toISOString();
+  const person = (n: number, display: string | null, username: string | null) => ({ user_id: id(n), display_name: display, username, avatar_url: null });
+  const users = [person(1, 'Арман Жумабеков', 'arman.zh'), person(2, 'Дана Сериккызы', 'dana.s'), person(3, 'Тимур Ахметов', 'timur.a'), person(4, null, 'aigerim.k'), person(5, 'Сауле Нурланова', 'saule.n'), person(6, null, null)];
+  const fb = (n: number, user: number, category: string, rating: number, area: string, status: string, message: string, days: number) => {
+    const u = users[user - 1];
+    return { id: `00000000-0000-4000-8000-0000000002${String(n).padStart(2, '0')}`, category, rating, product_area: area, message, status, created_at: ago(days, n), reviewed_at: status === 'new' ? null : ago(days - 1), reviewed_by: status === 'new' ? null : ME, submitter_id: u.user_id, submitter_username: u.username, submitter_display_name: u.display_name, submitter_avatar_url: null };
+  };
+  let feedback = mode === 'empty' ? [] : [
+    fb(1, 1, 'bug', 2, 'ai_tutor', 'new', L('При вложении PDF больше 10 МБ Тьютор молча сбрасывает файл. Ожидал сообщение об ошибке.', '10 МБ-тан үлкен PDF тіркегенде Тьютор файлды ескертусіз тастайды. Қате туралы хабар күттім.', 'Attaching a PDF over 10 MB makes the Tutor drop it silently. I expected an error message.'), 0),
+    fb(2, 2, 'feature_request', 5, 'projects', 'new', L('Хотелось бы прикреплять чертежи к ролям проекта.', 'Жоба рөлдеріне сызбаларды тіркеуге болса екен.', 'I would like to attach drawings to project roles.'), 1),
+    fb(3, 3, 'confusing_ux', 3, 'quests', 'reviewed', L('Непонятно, когда засчитывается ежедневный квест — после ответа или после проверки.', 'Күнделікті квест қашан есептелетіні түсініксіз — жауаптан кейін бе, тексерістен кейін бе.', 'It is unclear when a daily quest counts — after answering or after the check.'), 2),
+    fb(4, 4, 'ai_answer_quality', 4, 'ai_tutor', 'resolved', L('Решение по сопромату верное, но единицы измерения в двух шагах перепутаны (кН и Н).', 'Материалдар кедергісі бойынша шешім дұрыс, бірақ екі қадамда өлшем бірліктері шатастырылған (кН және Н).', 'The strength-of-materials answer is right but units are mixed in two steps (kN vs N).'), 4),
+    fb(5, 5, 'other', 5, 'onboarding', 'resolved', L('Спасибо, знакомство с платформой понятное.', 'Рақмет, платформамен танысу түсінікті.', 'Thanks, the onboarding is clear.'), 6),
+    fb(6, 6, 'project_engimatch', 3, 'engimatch', 'new', L('EngiMatch предлагает участников без нужного навыка в первой строке.', 'EngiMatch бірінші жолда қажетті дағдысы жоқ қатысушыларды ұсынады.', 'EngiMatch suggests members without the required skill in the first row.'), 7),
+  ];
+  let admins = [
+    { user_id: ME, role: 'admin', granted_at: ago(90), granted_by: null, username: 'qa.admin', display_name: L('Демо-администратор', 'Демо-әкімші', 'Demo administrator'), avatar_url: null },
+    { user_id: id(1), role: 'admin', granted_at: ago(30), granted_by: ME, username: 'arman.zh', display_name: 'Арман Жумабеков', avatar_url: null },
+  ];
+  const previous = window.fetch.bind(window);
+  const json = (payload: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } });
+  const error = (code: string, status: number) => json({ error: { code, message: 'Synthetic' } }, status);
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+  window.fetch = async (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.origin);
+    if (url.origin !== location.origin || !url.pathname.startsWith('/api/admin/')) return previous(input, init);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    const path = url.pathname;
+    if (path === '/api/admin/access') {
+      if (mode === 'accessslow') await wait(15_000);
+      if (mode === 'accessfail') return error('admin_unavailable', 503);
+      return json({ is_admin: role === 'admin' });
+    }
+    if (role !== 'admin') return error('admin_forbidden', 403);   // the server's requireAdmin
+    if (mode === 'slow' && method === 'GET') await wait(15_000);
+    if (mode === 'fail') return error('admin_unavailable', 503);
+    await wait(350);
+    if (path === '/api/admin/feedback' && method === 'GET') return json({ feedback, next_cursor: null });
+    let m = path.match(/^\/api\/admin\/feedback\/([^/]+)\/status$/);
+    if (m && method === 'PATCH') {
+      const status = JSON.parse(String(init?.body ?? '{}')).status;
+      const row = feedback.find(item => item.id === m![1]);
+      if (!row) return error('admin_feedback_not_found', 404);
+      const updated = { ...row, status, reviewed_at: new Date().toISOString(), reviewed_by: ME };
+      feedback = feedback.map(item => item.id === updated.id ? updated : item);
+      return json({ feedback: updated });
+    }
+    if (path === '/api/admin/admins' && method === 'GET') return json({ admins });
+    if (path === '/api/admin/users' && method === 'GET') {
+      const q = (url.searchParams.get('query') ?? '').toLowerCase();
+      const rows = [...users, { user_id: ME, display_name: admins[0].display_name, username: 'qa.admin', avatar_url: null }]
+        .filter(u => `${u.display_name ?? ''} ${u.username ?? ''}`.toLowerCase().includes(q))
+        .map(u => ({ ...u, is_admin: admins.some(a => a.user_id === u.user_id) }));
+      return json({ users: rows.slice(0, 20) });
+    }
+    m = path.match(/^\/api\/admin\/users\/([^/]+)\/admin$/);
+    if (m && method === 'POST') {
+      const u = users.find(item => item.user_id === m![1]);
+      if (!u) return error('admin_target_not_found', 404);
+      const admin = { ...u, role: 'admin', granted_at: new Date().toISOString(), granted_by: ME };
+      if (!admins.some(a => a.user_id === u.user_id)) admins = [...admins, admin];
+      return json({ admin }, 201);
+    }
+    if (m && method === 'DELETE') {
+      if (!admins.some(a => a.user_id === m![1])) return error('admin_target_not_found', 404);
+      if (admins.length <= 1) return error('last_admin_required', 409);
+      admins = admins.filter(a => a.user_id !== m![1]);
+      return json(null, 204);
+    }
+    return previous(input, init);
+  };
+}

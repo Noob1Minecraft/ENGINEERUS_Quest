@@ -12,6 +12,7 @@ import type { EngiMatchController, ProjectsController, RecruitmentController, Re
 import type { ChatController } from './chatController';
 import type { LeaderboardController, ProfileController } from './profileController';
 import type { AuthController, FeedbackController } from './authController';
+import type { AdminController, AdminGateState } from './adminController';
 export type DashboardChromeProps = {
  user: UserProfile; lang: Language; authenticated: boolean; userId: string | null; authLoading: boolean; account: CanonicalUser | null; accountLoading: boolean;
  gamification: GamificationState | null; gamificationStatus: 'idle'|'loading'|'ready'|'error'; quests: Record<string,Quest>;
@@ -53,6 +54,8 @@ export type ApplicationChrome = {
   Leaderboard?: ComponentType<{ controller: LeaderboardController; authenticated: boolean; onRequireAuth: () => void }>;
   AuthDialog?: ComponentType<{ controller: AuthController }>;
   FeedbackDialog?: ComponentType<{ controller: FeedbackController }>;
+  Admin?: ComponentType<{ controller: AdminController }>;
+  AdminGate?: ComponentType<{ state: AdminGateState; lang: Language; onSignIn: () => void; onRetry: () => void }>;
   Header: ComponentType<ChromeHeaderProps>;
   Sidebar: ComponentType<ChromeSidebarProps>;
   BottomNav: ComponentType<ChromeBottomNavProps>;

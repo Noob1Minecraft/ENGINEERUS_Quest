@@ -16,6 +16,7 @@ import '../collab/collab.css';
 import '../chat/chat.css';
 import '../profile/profile.css';
 import '../auth/auth.css';
+import '../admin/admin.css';
 
 // DEV-only, localhost-only entry for the V12 shell. Production builds and the
 // default "/" entry never import it; App is unchanged and owns all behaviour.
@@ -46,6 +47,8 @@ async function start() {
     if (profileMode && ['demo', 'empty', 'fail', 'slow', 'statsfail'].includes(profileMode)) overlays.installProfileFixture(fixtureLanguage, profileMode);
     if (params.get('auth') === 'demo') await overlays.installAuthFixture();
     if (params.get('feedback') === 'fail') overlays.installFeedbackFailure();
+    const adminMode = params.get('admin');
+    if (adminMode && ['demo', 'empty', 'fail', 'slow', 'accessfail', 'accessslow'].includes(adminMode)) overlays.installAdminFixture(fixtureLanguage, adminMode, fixture);
   }
   // ?theme= overrides the stored preference for this page view only (nothing is written).
   const theme = params.get('theme');

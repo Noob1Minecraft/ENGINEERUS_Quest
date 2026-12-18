@@ -83,7 +83,7 @@ test('App wires Profile and Leaderboard only through DEV chrome slots and passes
   assert.match(app, /const LeaderboardPage = v11Chrome\?\.Leaderboard;/);
   assert.match(app, /renderV12: \(controller: ProfileController\) => <ProfilePage controller=\{controller\} gamification=\{gamification\} gamificationStatus=\{gamificationStatus\}/);
   assert.match(app, /renderV12: \(controller: LeaderboardController\) => <LeaderboardPage controller=\{controller\} authenticated=\{Boolean\(auth\.user\)\}/);
-  assert.match(app, /!\(LeaderboardPage && activeTab === 'leaderboard'\) && \(/, 'legacy stats strip hidden only on the V12 leaderboard');
+  assert.match(app, /!\(LeaderboardPage && activeTab === 'leaderboard'\) && (?:!\(AdminGateView && activeTab === 'admin'\) && )?\(/, 'legacy stats strip hidden only on the V12 leaderboard');
   const chrome = read('src/design/v12/app/ApplicationChromeV12.tsx');
   assert.match(chrome, /Profile: ProfileV12,/);
   assert.match(chrome, /Leaderboard: LeaderboardV12,/);
