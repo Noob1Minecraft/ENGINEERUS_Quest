@@ -11,6 +11,7 @@ import { EngiMatchV12 } from '../collab/EngiMatchV12';
 import { MessagesV12 } from '../chat/MessagesV12';
 import { ProfileV12 } from '../profile/ProfileV12';
 import { LeaderboardV12 } from '../profile/LeaderboardV12';
+import { AuthDialogV12, FeedbackDialogV12 } from '../auth/AuthDialogsV12';
 import { ShellProvider, useShell } from './ShellContext';
 import { BottomNavV12, FooterV12, HeaderV12, SidebarV12 } from './ShellV12';
 
@@ -36,6 +37,8 @@ function Bridge() {
     Messages: MessagesV12,
     Profile: ProfileV12,
     Leaderboard: LeaderboardV12,
+    AuthDialog: AuthDialogV12,
+    FeedbackDialog: FeedbackDialogV12,
     Header: HeaderV12,
     Sidebar: SidebarV12,
     BottomNav: BottomNavV12,

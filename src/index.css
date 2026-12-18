@@ -40,6 +40,11 @@
 @source not "./components/collabController.ts";
 @source not "./components/chatController.ts";
 @source not "./components/profileController.ts";
+@source not "./components/authController.ts";
+@source not "../docs/design/v12-auth-inventory.md";
+@source not "../docs/design/v12-phase9.md";
+@source not "../tests/v12-auth.test.ts";
+@source not "../tests/fixtures/v12-auth.cases.tsx";
 @source not "../docs/design/v12-profile-inventory.md";
 @source not "../docs/design/v12-phase8.md";
 @source not "../tests/v12-profile.test.ts";

@@ -1,5 +1,6 @@
 import React, { Component, type ReactNode } from 'react';
 import type { Language } from '../types';
+import type { ErrorFallbackProps } from './authController';
 
 const MESSAGES = {
   ru: { title: 'Не удалось отобразить страницу.', help: 'Попробуйте обновить страницу. Если ошибка повторится, вернитесь позже.', reload: 'Обновить страницу' },
@@ -17,7 +18,13 @@ function fallbackLanguage(): Language {
   return language === 'en' || language === 'kk' ? language : 'ru';
 }
 
-export class RootErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+type BoundaryProps = {
+  children: ReactNode;
+  /** DEV-only V12 fallback (preview). Receives the same localized copy; never the error itself. */
+  renderFallback?: (props: ErrorFallbackProps) => ReactNode;
+};
+
+export class RootErrorBoundary extends Component<BoundaryProps, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError(): { failed: boolean } {
@@ -29,6 +36,7 @@ export class RootErrorBoundary extends Component<{ children: ReactNode }, { fail
     if (!this.state.failed) return this.props.children;
     const language = fallbackLanguage();
     const message = MESSAGES[language];
+    if (this.props.renderFallback) return this.props.renderFallback({ language, ...message, onReload: () => window.location.reload() });
     return (
       <main role="alert" lang={language} style={{ maxWidth: '42rem', margin: '3rem auto', padding: '1.5rem' }}>
         <h1>{message.title}</h1>

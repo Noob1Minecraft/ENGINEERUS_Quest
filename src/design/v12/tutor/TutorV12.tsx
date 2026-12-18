@@ -609,6 +609,8 @@ function SavedView({ c, t }: { c: TutorController; t: TutorCopy }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const filtered = c.searchQuery.trim() !== '' || c.savedFilterModule !== 'all';
   const guest = !c.authenticatedUserId;
+  // Destructive: asks first with a V12 dialog (legacy asks with window.confirm, same question).
+  const [confirmClear, setConfirmClear] = useState(false);
 
   // After a note is deleted, keep keyboard focus in the list: the next card, else the previous, else search.
   const removeNote = (id: string) => {
@@ -631,9 +633,19 @@ function SavedView({ c, t }: { c: TutorController; t: TutorCopy }) {
             <p className="v12-saved__storage">{guest ? t.savedGuest : t.savedStorage(SAVED_NOTES_RETENTION_DAYS, SAVED_NOTES_MAX_COUNT)}</p>
           </div>
           {c.savedNotes.length > 0 && (
-            <Button size="sm" variant="ghost" className="v12-saved__clear" leadingIcon={<Trash2 />} onClick={c.clearSavedNotes}>{t.clearAll}</Button>
+            <Button size="sm" variant="ghost" className="v12-saved__clear" leadingIcon={<Trash2 />} onClick={() => setConfirmClear(true)} aria-haspopup="dialog">{t.clearAll}</Button>
           )}
         </header>
+        <Dialog
+          className="v12-root"
+          open={confirmClear}
+          onClose={() => setConfirmClear(false)}
+          title={c.clearSavedNotesPrompt}
+          description={t.clearAllBody}
+          closeLabel={t.close}
+          size="sm"
+          footer={<><Button variant="secondary" data-autofocus onClick={() => setConfirmClear(false)}>{t.cancel}</Button><Button variant="danger" leadingIcon={<Trash2 />} onClick={() => { setConfirmClear(false); c.clearSavedNotesConfirmed(); }}>{t.clearAll}</Button></>}
+        />
 
         {c.savedNotes.length > 0 && (
           <div className="v12-saved__controls">

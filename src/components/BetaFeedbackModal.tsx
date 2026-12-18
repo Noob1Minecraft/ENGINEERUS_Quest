@@ -4,10 +4,15 @@ import type { BetaFeedbackInput } from '../beta/betaApi';
 import { submitBetaFeedback } from '../beta/betaApi';
 import type { Language } from '../types';
 import { useDialogFocus } from '../hooks/useDialogFocus';
+import type { FeedbackController } from './authController';
 
-type Props = { open: boolean; lang: Language; productArea: BetaFeedbackInput['product_area']; onClose: () => void };
+type Props = {
+  open: boolean; lang: Language; productArea: BetaFeedbackInput['product_area']; onClose: () => void;
+  /** DEV-only alternative presentation (V12). Receives this component's own state, copy and handlers. */
+  renderV12?: (controller: FeedbackController) => React.ReactNode;
+};
 
-export const BetaFeedbackModal: React.FC<Props> = ({ open, lang, productArea, onClose }) => {
+export const BetaFeedbackModal: React.FC<Props> = ({ open, lang, productArea, onClose, renderV12 }) => {
   const [category, setCategory] = useState<BetaFeedbackInput['category']>('bug');
   const [rating, setRating] = useState(4);
   const [message, setMessage] = useState('');
@@ -15,8 +20,6 @@ export const BetaFeedbackModal: React.FC<Props> = ({ open, lang, productArea, on
   const dialogRef = useRef<HTMLDivElement>(null);
   const categoryRef = useRef<HTMLSelectElement>(null);
   useDialogFocus({ open, onClose, dialogRef, initialFocusRef: categoryRef });
-  if (!open) return null;
-
   const isEn = lang === 'en';
   const isKk = lang === 'kk';
   const title = isKk ? 'Бета-пікір жіберу' : isEn ? 'Send beta feedback' : 'Отправить бета-отзыв';
@@ -60,6 +63,16 @@ export const BetaFeedbackModal: React.FC<Props> = ({ open, lang, productArea, on
       setState('success');
     } catch { setState('error'); }
   };
+
+  if (renderV12) {
+    const controller: FeedbackController = {
+      lang, open, close, title, closeLabel, warning, categoryLabels, productArea, productAreaLabel: productAreaLabels[productArea],
+      category, setCategory, rating, setRating, message, setMessage, state,
+      submit: (event) => { void submit(event); },
+    };
+    return <>{renderV12(controller)}</>;
+  }
+  if (!open) return null;
 
   return <div className="eq-dialog-backdrop">
     <div ref={dialogRef} tabIndex={-1} className="eq-dialog" role="dialog" aria-modal="true" aria-labelledby="beta-feedback-title">

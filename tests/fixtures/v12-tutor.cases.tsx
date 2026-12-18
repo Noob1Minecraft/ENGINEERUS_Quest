@@ -42,7 +42,7 @@ function controller(overrides: Partial<TutorController> = {}): TutorController {
     rename: { target: null, open: noop, title: '', setTitle: noop, submit: noop },
     remove: { target: null, open: noop, confirm: noop }, closeManagement: noop, mutationPending: false,
     savedNotes: [], filteredSavedNotes: [], searchQuery: '', setSearchQuery: noop, savedFilterModule: 'all', setSavedFilterModule: noop,
-    deleteSavedNote: noop, clearSavedNotes: noop, downloadNote: noop,
+    deleteSavedNote: noop, clearSavedNotes: noop, clearSavedNotesConfirmed: noop, clearSavedNotesPrompt: 'Clear all saved solutions from this device?', downloadNote: noop,
     documentContext: null, imageContext: [], selectDocument: noop, selectImages: noop, removeDocument: noop, removeImage: noop,
     transcriptRef: { current: null }, messagesEndRef: { current: null },
     ...overrides,
@@ -462,7 +462,7 @@ test('saved view: storage facts, counts, expandable long answers and every legac
   }
   assert.ok([...doc.querySelectorAll('button')].some(button => button.textContent === TUTOR_COPY.en.clearAll));
   const tsx = read('src/design/v12/tutor/TutorV12.tsx');
-  for (const call of ['c.copyText(note.response, note.id)', 'c.downloadNote(note)', 'c.deleteSavedNote(id)', 'onClick={c.clearSavedNotes}']) assert.ok(tsx.includes(call), call);
+  for (const call of ['c.copyText(note.response, note.id)', 'c.downloadNote(note)', 'c.deleteSavedNote(id)', 'c.clearSavedNotesConfirmed()']) assert.ok(tsx.includes(call), call);
 });
 
 test('saved view: no-match state offers Reset filters; guests are told notes are not kept', () => {

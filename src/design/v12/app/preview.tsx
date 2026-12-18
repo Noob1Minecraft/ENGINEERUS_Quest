@@ -15,6 +15,7 @@ import '../library/library.css';
 import '../collab/collab.css';
 import '../chat/chat.css';
 import '../profile/profile.css';
+import '../auth/auth.css';
 
 // DEV-only, localhost-only entry for the V12 shell. Production builds and the
 // default "/" entry never import it; App is unchanged and owns all behaviour.
@@ -43,16 +44,23 @@ async function start() {
     if (chatMode && ['demo', 'empty', 'fail', 'slow'].includes(chatMode)) overlays.installChatFixture(fixtureLanguage, chatMode);
     const profileMode = params.get('profile');
     if (profileMode && ['demo', 'empty', 'fail', 'slow', 'statsfail'].includes(profileMode)) overlays.installProfileFixture(fixtureLanguage, profileMode);
+    if (params.get('auth') === 'demo') await overlays.installAuthFixture();
+    if (params.get('feedback') === 'fail') overlays.installFeedbackFailure();
   }
   // ?theme= overrides the stored preference for this page view only (nothing is written).
   const theme = params.get('theme');
   const initialTheme = theme === 'light' || theme === 'dark' ? theme : undefined;
-  const [{ ApplicationChromeV12 }, { AuthProvider }, { RootErrorBoundary }] = await Promise.all([
+  const [{ ApplicationChromeV12 }, { AuthProvider }, { RootErrorBoundary }, { ErrorFallbackV12 }, { readStoredTheme }] = await Promise.all([
     import('./ApplicationChromeV12'), import('../../../auth/AuthContext'), import('../../../components/RootErrorBoundary'),
+    import('../auth/AuthDialogsV12'), import('./ShellContext'),
   ]);
+  // ?crash=1 renders a component that throws, to review the V12 root error fallback (localhost DEV only).
+  const Crash = () => { throw new Error('Synthetic render failure (V12 preview)'); };
   createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      <RootErrorBoundary><AuthProvider><ApplicationChromeV12 initialTheme={initialTheme} /></AuthProvider></RootErrorBoundary>
+      <RootErrorBoundary renderFallback={props => <ErrorFallbackV12 {...props} theme={initialTheme ?? readStoredTheme()} />}>
+        {params.get('crash') === '1' ? <Crash /> : <AuthProvider><ApplicationChromeV12 initialTheme={initialTheme} /></AuthProvider>}
+      </RootErrorBoundary>
     </React.StrictMode>,
   );
 }

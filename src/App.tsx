@@ -8,6 +8,7 @@ import type { DocumentsController, ImagesController } from './components/library
 import type { EngiMatchController, ProjectsController, RecruitmentController, RequestsController } from './components/collabController';
 import type { ChatController } from './components/chatController';
 import type { LeaderboardController, ProfileController } from './components/profileController';
+import type { AuthController, FeedbackController } from './components/authController';
 import { AppSidebar } from './components/AppSidebar';
 import { BottomNav } from './components/BottomNav';
 import { AuthModal } from './components/AuthModal';
@@ -106,6 +107,8 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
   const MessagesPage = v11Chrome?.Messages;
   const ProfilePage = v11Chrome?.Profile;
   const LeaderboardPage = v11Chrome?.Leaderboard;
+  const AuthDialogView = v11Chrome?.AuthDialog;
+  const FeedbackDialogView = v11Chrome?.FeedbackDialog;
   const auth = useAuth();
   const [lang, setLang] = useState<Language>(() => resolveStoredLanguage(localStorage.getItem('lang')));
 
@@ -627,9 +630,11 @@ export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         lang={lang}
+        {...(AuthDialogView ? { renderV12: (controller: AuthController) => <AuthDialogView controller={controller} /> } : {})}
       />
 
-      <BetaFeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} lang={lang} productArea={betaProductArea} />
+      <BetaFeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} lang={lang} productArea={betaProductArea}
+        {...(FeedbackDialogView ? { renderV12: (controller: FeedbackController) => <FeedbackDialogView controller={controller} /> } : {})} />
     </div>
   );
 }

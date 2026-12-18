@@ -67,6 +67,10 @@ export type TutorController = {
   setSavedFilterModule: (value: string) => void;
   deleteSavedNote: (id: string) => void;
   clearSavedNotes: () => void;
+  /** Clears without asking; the caller must have confirmed (V12 confirmation dialog). */
+  clearSavedNotesConfirmed: () => void;
+  /** Legacy confirmation question for clearing all saved solutions. */
+  clearSavedNotesPrompt: string;
   downloadNote: (note: SavedNote) => void;
 
   documentContext: { id: string; name: string } | null;

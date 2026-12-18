@@ -10,7 +10,7 @@ type Copy = {
   loadOlderMessages: string; loadingMessages: string; thinking: string; welcomeTitle: string; welcomeBody: string; suggestions: (module: string) => string;
   you: string; tutor: string; sending: string; notConfirmed: string; copy: string; copied: string; saveSolution: string; savedSolution: string; offTopic: string;
   composerLabel: string; placeholder: string; send: string; sendHint: string; removeAttachment: (name: string) => string; retry: string; demoNote: string;
-  savedSearch: string; savedSearchPlaceholder: string; savedFilter: string; all: string; clearAll: string; savedEmptyTitle: string; savedEmptyBody: string; askTutor: string;
+  savedSearch: string; savedSearchPlaceholder: string; savedFilter: string; all: string; clearAll: string; clearAllBody: string; savedEmptyTitle: string; savedEmptyBody: string; askTutor: string;
   noMatchTitle: string; noMatchBody: string; download: string; deleteSaved: string; question: string;
   chatShort: string; savedShort: string; savedTitle: string; savedStorage: (days: number, max: number) => string; savedGuest: string; savedCount: (shown: number, total: number) => string;
   resetFilters: string; expand: string; collapse: string; downloadShort: string; deleteShort: string; today: string; moduleDivider: (module: string) => string; welcomeModule: (module: string) => string; transcriptLabel: string;
@@ -34,7 +34,7 @@ const ru: Copy = {
   loadOlderMessages: 'Загрузить старые сообщения', loadingMessages: 'Загрузка сообщений…', thinking: 'Проверяю условия и готовлю инженерный ответ…', welcomeTitle: 'С чего начнём?', welcomeBody: 'Опишите задачу и исходные данные. Тьютор подскажет следующий шаг, а не готовый ответ.', suggestions: m => `Подсказки для модуля ${m}`,
   you: 'Вы', tutor: 'Тьютор', sending: 'Сохранение…', notConfirmed: 'Сохранение не подтверждено', copy: 'Копировать', copied: 'Скопировано', saveSolution: 'Сохранить решение', savedSolution: 'Сохранено', offTopic: 'Вне инженерной темы',
   composerLabel: 'Сообщение ИИ-тьютору', placeholder: 'Опишите задачу, исходные данные или инженерный вопрос…', send: 'Отправить', sendHint: 'Enter — отправить, Shift+Enter — новая строка', removeAttachment: n => `Убрать ${n}`, retry: 'Повторить', demoNote: 'Демо',
-  savedSearch: 'Поиск по сохранённым', savedSearchPlaceholder: 'Вопрос или текст ответа', savedFilter: 'Модуль', all: 'Все', clearAll: 'Очистить всё', savedEmptyTitle: 'Нет сохранённых решений', savedEmptyBody: 'Сохраняйте полезные ответы кнопкой «Сохранить решение» в чате. Они хранятся на этом устройстве.', askTutor: 'Задать вопрос ИИ',
+  savedSearch: 'Поиск по сохранённым', savedSearchPlaceholder: 'Вопрос или текст ответа', savedFilter: 'Модуль', all: 'Все', clearAll: 'Очистить всё', clearAllBody: 'Сохранённые решения хранятся только на этом устройстве. Восстановить их после очистки нельзя.', savedEmptyTitle: 'Нет сохранённых решений', savedEmptyBody: 'Сохраняйте полезные ответы кнопкой «Сохранить решение» в чате. Они хранятся на этом устройстве.', askTutor: 'Задать вопрос ИИ',
   noMatchTitle: 'Ничего не найдено', noMatchBody: 'Измените поисковый запрос или фильтр по модулю.', download: 'Скачать .txt', deleteSaved: 'Удалить из сохранённых', question: 'Вопрос',
 };
 
@@ -54,7 +54,7 @@ const kk: Copy = {
   loadOlderMessages: 'Ескі хабарларды жүктеу', loadingMessages: 'Хабарлар жүктелуде…', thinking: 'Шарттарды тексеріп, инженерлік жауап дайындап жатырмын…', welcomeTitle: 'Неден бастаймыз?', welcomeBody: 'Есепті және бастапқы деректерді сипаттаңыз. Тьютор дайын жауап емес, келесі қадамды ұсынады.', suggestions: m => `${m} модуліне арналған ұсыныстар`,
   you: 'Сіз', tutor: 'Тьютор', sending: 'Сақталуда…', notConfirmed: 'Сақтау расталмады', copy: 'Көшіру', copied: 'Көшірілді', saveSolution: 'Шешімді сақтау', savedSolution: 'Сақталды', offTopic: 'Инженерлік тақырыптан тыс',
   composerLabel: 'ЖИ-ге хабарлама', placeholder: 'Есепті, бастапқы деректерді немесе инженерлік сұрақты сипаттаңыз…', send: 'Жіберу', sendHint: 'Enter — жіберу, Shift+Enter — жаңа жол', removeAttachment: n => `${n} алып тастау`, retry: 'Қайталау', demoNote: 'Демо',
-  savedSearch: 'Сақталғандардан іздеу', savedSearchPlaceholder: 'Сұрақ немесе жауап мәтіні', savedFilter: 'Модуль', all: 'Барлығы', clearAll: 'Барлығын тазалау', savedEmptyTitle: 'Сақталған шешімдер жоқ', savedEmptyBody: 'Пайдалы жауаптарды чаттағы «Шешімді сақтау» батырмасымен сақтаңыз. Олар осы құрылғыда сақталады.', askTutor: 'ЖИ-ге сұрақ қою',
+  savedSearch: 'Сақталғандардан іздеу', savedSearchPlaceholder: 'Сұрақ немесе жауап мәтіні', savedFilter: 'Модуль', all: 'Барлығы', clearAll: 'Барлығын тазалау', clearAllBody: 'Сақталған шешімдер тек осы құрылғыда сақталады. Тазалағаннан кейін оларды қалпына келтіру мүмкін емес.', savedEmptyTitle: 'Сақталған шешімдер жоқ', savedEmptyBody: 'Пайдалы жауаптарды чаттағы «Шешімді сақтау» батырмасымен сақтаңыз. Олар осы құрылғыда сақталады.', askTutor: 'ЖИ-ге сұрақ қою',
   noMatchTitle: 'Ештеңе табылмады', noMatchBody: 'Іздеу сұрауын немесе модуль сүзгісін өзгертіңіз.', download: '.txt жүктеу', deleteSaved: 'Сақталғандардан жою', question: 'Сұрақ',
 };
 
@@ -74,7 +74,7 @@ const en: Copy = {
   loadOlderMessages: 'Load older messages', loadingMessages: 'Loading messages…', thinking: 'Checking the given conditions and preparing an engineering answer…', welcomeTitle: 'Where shall we start?', welcomeBody: 'Describe the problem and the given data. The Tutor suggests the next step, not the final answer.', suggestions: m => `Suggestions for ${m}`,
   you: 'You', tutor: 'Tutor', sending: 'Saving…', notConfirmed: 'Save not confirmed', copy: 'Copy', copied: 'Copied', saveSolution: 'Save solution', savedSolution: 'Saved', offTopic: 'Outside engineering',
   composerLabel: 'Message AI Tutor', placeholder: 'Describe the problem, given data, or engineering question…', send: 'Send', sendHint: 'Enter to send, Shift+Enter for a new line', removeAttachment: n => `Remove ${n}`, retry: 'Retry', demoNote: 'Demo',
-  savedSearch: 'Search saved', savedSearchPlaceholder: 'Question or answer text', savedFilter: 'Module', all: 'All', clearAll: 'Clear all', savedEmptyTitle: 'No saved solutions yet', savedEmptyBody: 'Save useful answers with “Save solution” in the chat. They are stored on this device.', askTutor: 'Ask the AI',
+  savedSearch: 'Search saved', savedSearchPlaceholder: 'Question or answer text', savedFilter: 'Module', all: 'All', clearAll: 'Clear all', clearAllBody: 'Saved solutions are stored only on this device. They cannot be restored after clearing.', savedEmptyTitle: 'No saved solutions yet', savedEmptyBody: 'Save useful answers with “Save solution” in the chat. They are stored on this device.', askTutor: 'Ask the AI',
   noMatchTitle: 'Nothing found', noMatchBody: 'Change the search text or the module filter.', download: 'Download .txt', deleteSaved: 'Remove from saved', question: 'Question',
 };
 

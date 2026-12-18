@@ -692,3 +692,57 @@ export function installProfileFixture(language: 'ru' | 'kk' | 'en', mode: string
     return previous(input, init);
   };
 }
+
+/**
+ * Localhost-only authentication overlay (?auth=demo). Replaces the local Supabase client's sign-in,
+ * sign-up and OAuth methods IN MEMORY with synthetic outcomes, so the real AuthModal handlers and
+ * authErrorMessage mapping can be reviewed. No request is sent and nothing typed is stored.
+ *  - sign-in: password "wrong" → invalid_credentials; e-mail containing "unconfirmed" → email_not_confirmed;
+ *    otherwise a synthetic session is published (SIGNED_IN) and the app loads the synthetic account.
+ *  - sign-up: e-mail containing "taken" → user_already_exists; password shorter than 8 → weak_password;
+ *    e-mail containing "closed" → signup_disabled (closed registration: generic message);
+ *    otherwise no session is returned → "confirm your e-mail" notice.
+ *  - Google: resolves without redirecting (the real flow leaves the page), so the button stays busy.
+ */
+export async function installAuthFixture() {
+  if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) throw new Error('V12 fixture requires localhost DEV');
+  const { supabase } = await import('../../../lib/supabase');
+  if (!supabase) throw new Error('Start the preview with the synthetic localhost Supabase configuration');
+  const auth = supabase.auth as unknown as Record<string, unknown>;
+  const listeners = new Set<(event: string, session: unknown) => void>();
+  const subscribe = auth.onAuthStateChange as (callback: (event: string, session: unknown) => void) => unknown;
+  auth.onAuthStateChange = (callback: (event: string, session: unknown) => void) => { listeners.add(callback); return subscribe(callback); };
+  const wait = () => new Promise(resolve => setTimeout(resolve, 700));
+  const failure = (code: string, status = 400) => Object.assign(new Error(`Synthetic ${code}`), { code, status, name: 'AuthApiError' });
+  const stamp = '2026-12-13T00:00:00.000Z';
+  auth.signInWithPassword = async ({ email, password }: { email: string; password: string }) => {
+    await wait();
+    if (password === 'wrong') return { data: { user: null, session: null }, error: failure('invalid_credentials') };
+    if (email.includes('unconfirmed')) return { data: { user: null, session: null }, error: failure('email_not_confirmed') };
+    const session = { access_token: 'qa-local-not-a-real-token', token_type: 'bearer', refresh_token: 'qa-local-only', expires_in: 86400, user: { id: '00000000-0000-4000-8000-000000000011', email, app_metadata: {}, user_metadata: {}, aud: 'authenticated', created_at: stamp } };
+    for (const callback of listeners) void callback('SIGNED_IN', session);
+    return { data: { user: session.user, session }, error: null };
+  };
+  auth.signUp = async ({ email, password }: { email: string; password: string }) => {
+    await wait();
+    if (email.includes('taken')) return { data: { user: null, session: null }, error: failure('user_already_exists', 422) };
+    if (email.includes('closed')) return { data: { user: null, session: null }, error: failure('signup_disabled', 422) };
+    if (password.length < 8) return { data: { user: null, session: null }, error: failure('weak_password', 422) };
+    return { data: { user: { id: 'qa-new', email }, session: null }, error: null };
+  };
+  auth.signInWithOAuth = async () => { await wait(); return { data: { provider: 'google', url: null }, error: null }; };
+}
+
+/** Localhost-only (?feedback=fail): POST /api/beta/feedback answers 500, to review the feedback error state. */
+export function installFeedbackFailure() {
+  if (!import.meta.env.DEV || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) throw new Error('V12 fixture requires localhost DEV');
+  const previous = window.fetch.bind(window);
+  window.fetch = async (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.origin);
+    if (url.origin === location.origin && url.pathname === '/api/beta/feedback' && (init?.method ?? 'GET').toUpperCase() === 'POST') {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      return new Response(JSON.stringify({ error: { code: 'demo_unavailable', message: 'Synthetic failure' } }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+    }
+    return previous(input, init);
+  };
+}

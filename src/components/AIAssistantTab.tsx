@@ -828,15 +828,21 @@ export const AIAssistantTab: React.FC<AIAssistantTabProps> = ({
     });
   };
 
-  const handleClearSavedNotes = () => {
-    const message = lang === 'kk'
-      ? 'Барлық сақталған шешімдерді осы құрылғыдан жою керек пе?'
-      : lang === 'en'
-        ? 'Clear all saved solutions from this device?'
-        : 'Удалить все сохранённые решения с этого устройства?';
-    if (!window.confirm(message)) return;
+  const clearSavedNotesPrompt = lang === 'kk'
+    ? 'Барлық сақталған шешімдерді осы құрылғыдан жою керек пе?'
+    : lang === 'en'
+      ? 'Clear all saved solutions from this device?'
+      : 'Удалить все сохранённые решения с этого устройства?';
+
+  // Runs only after the user has confirmed (legacy: window.confirm; V12: a confirmation dialog).
+  const clearSavedNotesConfirmed = () => {
     clearSavedAiNotes(localStorage, authenticatedUserId);
     setSavedNotes([]);
+  };
+
+  const handleClearSavedNotes = () => {
+    if (!window.confirm(clearSavedNotesPrompt)) return;
+    clearSavedNotesConfirmed();
   };
 
   const handleCopyText = (text: string, id: string) => {
@@ -950,7 +956,7 @@ export const AIAssistantTab: React.FC<AIAssistantTabProps> = ({
       remove: { target: deleteTarget, open: openDeleteDialog, confirm: () => { if (deleteTarget) void handleDeleteChat(deleteTarget.id); } },
       closeManagement: closeManagementDialog, mutationPending: sessionMutationPending,
       savedNotes, filteredSavedNotes, searchQuery, setSearchQuery, savedFilterModule, setSavedFilterModule,
-      deleteSavedNote: handleDeleteSavedNote, clearSavedNotes: handleClearSavedNotes, downloadNote: handleDownloadNote,
+      deleteSavedNote: handleDeleteSavedNote, clearSavedNotes: handleClearSavedNotes, clearSavedNotesConfirmed, clearSavedNotesPrompt, downloadNote: handleDownloadNote,
       documentContext: documentContext ?? null, imageContext,
       selectDocument: (value) => onSelectDocumentContext?.(value),
       selectImages: (value) => onSelectImageContext?.(value),
