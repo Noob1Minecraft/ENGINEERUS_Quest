@@ -4,6 +4,7 @@ import { createApp } from "./server/app";
 import { loadServerEnv } from "./server/config/env";
 import { createSupabaseAccessTokenVerifier } from "./server/auth/supabaseJwt";
 import { createRequireAuth } from "./server/middleware/requireAuth";
+import { createLeaderboardRouter } from "./server/routes/leaderboard";
 import { createAiConcurrencyGuard, createAuthoritativeAiRateLimit, createAuthoritativeRateLimit, createAuthenticatedRateLimit } from "./server/middleware/authenticatedRateLimit";
 import { createChatRepository } from "./server/persistence/chats";
 import { createQuestRepository } from "./server/persistence/quests";
@@ -71,13 +72,7 @@ const standardsService = createStandardsService({
   client: createKazStandardClient(),
 });
 
-const LEADERBOARD_SEED = [
-  { rank: 1, name: "Арман Сериков (Satbayev Univ)", xp: 1450, level: 15, streak: 18 },
-  { rank: 2, name: "Алина Киимбаева (AUES)", xp: 1220, level: 13, streak: 14 },
-  { rank: 3, name: "Данияр Касымов (NU)", xp: 980, level: 10, streak: 9 },
-  { rank: 4, name: "Темирлан Беков (KazNU)", xp: 750, level: 8, streak: 7 },
-  { rank: 5, name: "Аружан Муратова (ENU)", xp: 620, level: 7, streak: 5 },
-];
+
 
 app.use(createAiRouter(requireAuth, aiRateLimit, {
   repository: chatRepository,
@@ -90,7 +85,8 @@ app.use(createAiRouter(requireAuth, aiRateLimit, {
   loadImageContext: imageRepository.loadAiImages,
 }, createAuthoritativeAiRateLimit(abuseControls, "ai_vision")));
 
-app.get("/api/leaderboard", (req, res) => res.json({ leaderboard: LEADERBOARD_SEED, total: LEADERBOARD_SEED.length }));
+// Public, static demonstration data only (no real accounts). See server/routes/leaderboard.ts.
+app.use(createLeaderboardRouter());
 
 async function startServer() {
   mountApiNotFound(app);

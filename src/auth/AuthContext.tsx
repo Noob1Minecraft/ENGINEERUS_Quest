@@ -83,6 +83,55 @@ export async function signOutAuthSession(
   onSignedOut();
 }
 
+/** Minimal client surface used for public registration (email/password and Google). */
+export type RegistrationClient = {
+  auth: {
+    signUp: (credentials: {
+      email: string;
+      password: string;
+      options: { data: { username: string; display_name: string } };
+    }) => Promise<{ data: { session: Session | null }; error: Error | null }>;
+    signInWithOAuth: (credentials: {
+      provider: "google";
+      options: { redirectTo: string };
+    }) => Promise<{ error: Error | null }>;
+  };
+};
+
+/**
+ * Public email/password registration. The username travels as user metadata; the database trigger
+ * on auth.users creates the profile from it. Returns whether Supabase requires email confirmation.
+ */
+export async function registerWithEmail(
+  client: RegistrationClient,
+  email: string,
+  password: string,
+  username: string,
+): Promise<SignUpResult> {
+  const normalizedUsername = username.trim();
+  const { data, error } = await client.auth.signUp({
+    email: email.trim(),
+    password,
+    options: {
+      data: {
+        username: normalizedUsername,
+        display_name: normalizedUsername,
+      },
+    },
+  });
+  if (error) throw error;
+  return { requiresEmailConfirmation: data.session === null };
+}
+
+/** Google OAuth sign-in. For a new Google user, Supabase creates the account (public sign-up). */
+export async function continueWithGoogle(client: RegistrationClient, origin: string): Promise<void> {
+  const { error } = await client.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: origin },
+  });
+  if (error) throw error;
+}
+
 type AuthContextValue = AuthSnapshot & {
   configured: boolean;
   signUp: (email: string, password: string, username: string) => Promise<SignUpResult>;
@@ -137,20 +186,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     ...snapshot,
     configured: isSupabaseConfigured,
     async signUp(email, password, username) {
-      const client = requireSupabase();
-      const normalizedUsername = username.trim();
-      const { data, error } = await client.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: {
-            username: normalizedUsername,
-            display_name: normalizedUsername,
-          },
-        },
-      });
-      if (error) throw error;
-      return { requiresEmailConfirmation: data.session === null };
+      return registerWithEmail(requireSupabase(), email, password, username);
     },
     async signInWithPassword(email, password) {
       const client = requireSupabase();
@@ -161,12 +197,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (error) throw error;
     },
     async signInWithGoogle() {
-      const client = requireSupabase();
-      const { error } = await client.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: window.location.origin },
-      });
-      if (error) throw error;
+      await continueWithGoogle(requireSupabase(), window.location.origin);
     },
     async signOut() {
       const client = requireSupabase();
