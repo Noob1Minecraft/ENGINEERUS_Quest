@@ -10,7 +10,8 @@ function source(file: string): string {
 test('browser title uses the Engineerus Quest product name', () => {
   const html = source('index.html');
 
-  assert.match(html, /<title>Engineerus Quest<\/title>/u);
+  // The SEO title (fc9d3d0) keeps the product name first: "Engineerus Quest — …" (AUD-14).
+  assert.match(html, /<title>Engineerus Quest(?: — [^<]+)?<\/title>/u);
   assert.doesNotMatch(html, /edu-assistant-v2/iu);
 });
 

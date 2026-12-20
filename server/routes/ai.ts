@@ -32,12 +32,25 @@ import {
 } from "../ai/engineeringPolicy";
 import { buildBoundedConversationContext } from "../ai/conversationContext";
 import { guardMaterialPropertyResponse } from "../ai/materialPropertyGuard";
+import { isShortTutorResult, isSymbolicEngineeringFollowUp, isTutorFollowUp, planTutoring, TUTOR_MODES } from "../ai/tutor/taskRouter";
+import { existingTutorKnowledge } from "../ai/tutor/knowledge";
+import type { createTutorPipeline } from "../ai/tutor/pipeline";
+import {
+  isDeterministicTutorFollowUpCandidate,
+  hasVerifiedTutorWorkContext,
+  resolveVerifiedCandidateEvidence,
+  resolveDeterministicTutorFollowUp,
+} from "../ai/tutor/deterministicFollowUp";
+import { withGroqUsage } from "../ai/usageDiagnostics";
+import { createAiDeadline, createStagingAiBudget, inputTooLarge, stagingAiLimitsEnabled, withinAiDeadline } from "../ai/stagingUsageLimits";
+import type { PersistedChatMessage } from "../persistence/chats";
 
 const MODULES = ["tutor", "material", "patent", "engi_legal", "engi_match"] as const;
 const baseAiRequestSchema = z.object({
   text: z.string().max(20_000).refine((value) => value.trim().length > 0),
   lang: z.enum(["ru", "kk", "en"]).default("ru"),
   session_id: z.string().uuid(),
+  tutor_mode: z.enum(TUTOR_MODES).optional(),
   document_id: z.string().uuid().optional(),
   image_ids: z.array(z.string().uuid()).min(1).max(MAX_IMAGES_PER_REQUEST).refine((ids) => new Set(ids).size === ids.length).optional(),
 }).strip();
@@ -92,6 +105,7 @@ function uniqueDesignations(designations: readonly string[]): string[] {
 
 type AiDependencies = {
   repository: ChatRepository;
+  tutorPipeline?: ReturnType<typeof createTutorPipeline>;
   detectLanguage: (text: string, requestedLanguage: SupportedLanguage) => SupportedLanguage;
   generateResponse: (
     text: string,
@@ -110,6 +124,7 @@ type AiDependencies = {
   loadImageContext?: (userId: string, imageIds: readonly string[]) => Promise<AiVisionImage[]>;
   concurrencyGuard?: RequestHandler;
   recordEvent?: ProductEventRecorder;
+  stagingUsageLimits?: { enabled: boolean; now?: () => number; timeoutMs?: number };
 };
 
 export function createAiRouter(
@@ -120,6 +135,20 @@ export function createAiRouter(
 ): Router {
   const router = Router();
   const concurrencyGuard = dependencies.concurrencyGuard ?? ((_request, _response, next) => next());
+  const stagingLimits = dependencies.stagingUsageLimits?.enabled ?? stagingAiLimitsEnabled();
+  const stagingBudget = createStagingAiBudget(dependencies.stagingUsageLimits?.now);
+  const isStagingTutor = (request: import("express").Request) => stagingLimits
+    && (request.route?.path === "/api/ai" || request.body?.module === "tutor");
+  // Completed staging replays must not consume AI generation budgets.
+  const beforeReplay = (limiter: RequestHandler): RequestHandler => (req, res, next) =>
+    isStagingTutor(req) ? next() : limiter(req, res, next);
+  const checkRawSize: RequestHandler = (req, res, next) => {
+    if (isStagingTutor(req) && typeof req.body?.text === "string" && req.body.text.length > 20_000) {
+      res.status(413).json({ error: { code: "ai_input_too_large", message: "Please shorten the question before trying again." } });
+      return;
+    }
+    next();
+  };
 
   async function handle(
     request: import("express").Request,
@@ -141,6 +170,7 @@ export function createAiRouter(
     }
 
     let started: Awaited<ReturnType<ChatRepository["beginExchange"]>> | undefined;
+    let deadline: ReturnType<typeof createAiDeadline> | undefined;
     try {
       const { userId, accessToken } = response.locals.auth;
       started = await dependencies.repository.beginExchange(
@@ -152,7 +182,7 @@ export function createAiRouter(
         moduleName,
       );
       const canonicalPrompt = started.userMessage.text;
-      const detectedLanguage = dependencies.detectLanguage(canonicalPrompt, lang);
+      let detectedLanguage = dependencies.detectLanguage(canonicalPrompt, lang);
 
       const engineeringInput = {
         text: canonicalPrompt,
@@ -196,12 +226,32 @@ export function createAiRouter(
         return;
       }
 
+      if (stagingLimits && moduleName === "tutor" && inputTooLarge(canonicalPrompt)) {
+        response.status(413).json({
+          error: { code: "ai_input_too_large", message: "The question was saved. Please shorten it before requesting an AI response." },
+          user_message: started.userMessage, assistant_message: null,
+        });
+        return;
+      }
+
       let conversationContext: ReturnType<typeof buildBoundedConversationContext>;
-      if (isContextualEngineeringFollowUp(canonicalPrompt)
+      let tutorHistory: PersistedChatMessage[] = [];
+      if ((isContextualEngineeringFollowUp(canonicalPrompt)
+          || (moduleName === "tutor" && dependencies.tutorPipeline
+            && (isTutorFollowUp(canonicalPrompt) || isShortTutorResult(canonicalPrompt)
+              || isDeterministicTutorFollowUpCandidate(canonicalPrompt) || input.tutor_mode)))
           && typeof dependencies.repository.messages === "function") {
         try {
           const history = await dependencies.repository.messages(userId, accessToken, sessionId, 8);
+          tutorHistory = history.items.filter(({ id }) => id !== started!.userMessage.id);
           conversationContext = buildBoundedConversationContext(history.items, started.userMessage.id);
+          if (isSymbolicEngineeringFollowUp(canonicalPrompt)) {
+            const previousNaturalLanguageUser = [...tutorHistory].reverse().find((message) =>
+              message.sender === "user" && message.module === "tutor" && !isSymbolicEngineeringFollowUp(message.text));
+            if (previousNaturalLanguageUser) {
+              detectedLanguage = dependencies.detectLanguage(previousNaturalLanguageUser.text, lang);
+            }
+          }
         } catch {
           // A follow-up remains safe and usable without history; the engineering
           // policy requires clarification instead of invented prior parameters.
@@ -216,6 +266,41 @@ export function createAiRouter(
         has_document: Boolean(documentId),
         image_count: imageIds?.length ?? 0,
       });
+
+      const deterministicTutorResponse = moduleName === "tutor" && dependencies.tutorPipeline
+        ? resolveDeterministicTutorFollowUp({
+          text: canonicalPrompt,
+          history: tutorHistory,
+          language: detectedLanguage,
+          explicitMode: input.tutor_mode,
+          hasDocument: Boolean(documentId),
+          hasImages: Boolean(imageIds?.length),
+        })
+        : undefined;
+      if (deterministicTutorResponse) {
+        const completed = await dependencies.repository.completeExchange(
+          userId, accessToken, sessionId, requestId, deterministicTutorResponse, moduleName, xpAmount,
+        );
+        if (completed.assistantMessage) {
+          await trackProductEvent(dependencies.recordEvent, userId, "ai_message_sent", {
+            module: moduleName,
+            language: detectedLanguage,
+            has_document: false,
+            image_count: 0,
+          }, completed.assistantMessage.id);
+        }
+        response.json({
+          status: "ok",
+          response_type: "completion",
+          response: completed.assistantMessage?.text ?? deterministicTutorResponse,
+          user_message: completed.userMessage,
+          assistant_message: completed.assistantMessage,
+          ...completed.progress,
+          lang: detectedLanguage,
+          idempotent_replay: completed.awarded === false,
+        });
+        return;
+      }
 
       if (engineeringDomain === "OUT_OF_SCOPE") {
         const responseText = engineeringOffTopicRedirect(detectedLanguage);
@@ -240,17 +325,36 @@ export function createAiRouter(
         return;
       }
 
+      if (stagingLimits && moduleName === "tutor") {
+        const retryAfter = stagingBudget.consume(userId);
+        if (retryAfter) {
+          response.setHeader("Retry-After", String(retryAfter));
+          response.status(429).json({
+            error: { code: "ai_rate_limit_exceeded", message: "AI request budget exceeded. Try again later." },
+            user_message: started.userMessage, assistant_message: null,
+          });
+          return;
+        }
+        if (!await runRequestHandler(rateLimiter, request, response)) return;
+        if (!await runRequestHandler(visionRateLimiter, request, response)) return;
+      }
       if (!await runRequestHandler(concurrencyGuard, request, response)) return;
+      if (stagingLimits && moduleName === "tutor") {
+        deadline = createAiDeadline(response.locals.aiAbortSignal as AbortSignal | undefined,
+          dependencies.stagingUsageLimits?.timeoutMs);
+      }
+      const boundedWork = <T>(work: () => Promise<T>) => deadline
+        ? withinAiDeadline(deadline.signal, work) : work();
 
-      const prepared = await preparePromptWithStandardsMetadata(canonicalPrompt, dependencies.lookupStandards);
+      const prepared = await boundedWork(() => preparePromptWithStandardsMetadata(canonicalPrompt, dependencies.lookupStandards));
       const documentContext = documentId
-        ? await dependencies.loadDocumentContext?.(userId, documentId, canonicalPrompt)
+        ? await boundedWork(async () => dependencies.loadDocumentContext?.(userId, documentId, canonicalPrompt))
         : undefined;
       if (documentId && !documentContext) {
         throw new PersistenceError(503, "document_context_unavailable", "Document context is temporarily unavailable.");
       }
       const imageContext = imageIds?.length
-        ? await dependencies.loadImageContext?.(userId, imageIds)
+        ? await boundedWork(async () => dependencies.loadImageContext?.(userId, imageIds))
         : undefined;
       if (imageIds?.length && !imageContext) {
         throw new PersistenceError(503, "image_context_unavailable", "Image context is temporarily unavailable.");
@@ -264,18 +368,58 @@ export function createAiRouter(
         documentContext?.systemPolicy,
         imageContext?.length ? visionSystemPolicy() : undefined,
       ].filter(Boolean).join("\n\n");
+      const contextualCandidate = moduleName === "tutor" && dependencies.tutorPipeline
+        ? hasVerifiedTutorWorkContext({
+          text: canonicalPrompt,
+          history: tutorHistory,
+          language: detectedLanguage,
+          explicitMode: input.tutor_mode,
+          hasDocument: Boolean(documentId),
+          hasImages: Boolean(imageIds?.length),
+          hasStandards: Boolean(prepared.lookupResult),
+        })
+        : false;
+      const verifiedCandidateEvidence = contextualCandidate
+        ? resolveVerifiedCandidateEvidence({
+          text: canonicalPrompt,
+          history: tutorHistory,
+          language: detectedLanguage,
+          explicitMode: input.tutor_mode,
+          hasDocument: Boolean(documentId),
+          hasImages: Boolean(imageIds?.length),
+          hasStandards: Boolean(prepared.lookupResult),
+        })
+        : undefined;
+      const tutorPlan = moduleName === "tutor" && dependencies.tutorPipeline
+        ? planTutoring(canonicalPrompt, tutorHistory, input.tutor_mode, { contextualCandidate }) : undefined;
+      const clientSignal = response.locals.aiAbortSignal as AbortSignal | undefined;
+      // Includes a possible standards retry; stays below the existing capacity lease TTL.
+      const tutorSignal = deadline?.signal ?? (tutorPlan ? AbortSignal.any([
+        ...(clientSignal ? [clientSignal] : []), AbortSignal.timeout(90_000),
+      ]) : clientSignal);
+      const generate = (policy: string) => tutorPlan && dependencies.tutorPipeline
+        ? dependencies.tutorPipeline({
+          plan: tutorPlan,
+          originalTask: canonicalPrompt,
+          verifiedCandidateEvidence,
+          knowledge: existingTutorKnowledge({ prompt: providerPrompt, policy, sources: [
+            ...(prepared.lookupResult ? ["standards" as const] : []),
+            ...(documentContext ? ["document" as const] : []),
+            ...(conversationContext ? ["conversation" as const] : []),
+            ...(imageContext?.length ? ["image" as const] : []),
+          ] }),
+          language: detectedLanguage, images: imageContext,
+          signal: tutorSignal,
+        })
+        : dependencies.generateResponse(providerPrompt, moduleName, detectedLanguage, policy, imageContext,
+          tutorSignal);
+      const generateCompletion = (policy: string) => deadline
+        ? withinAiDeadline(deadline.signal, () => generate(policy)) : generate(policy);
       let providerFailureCategory: string | undefined;
       let providerStatus: number | undefined;
       let generatedResponse: string;
       try {
-        generatedResponse = await dependencies.generateResponse(
-          providerPrompt,
-          moduleName,
-          detectedLanguage,
-          baseSystemPolicy,
-          imageContext,
-          response.locals.aiAbortSignal as AbortSignal | undefined,
-        );
+        generatedResponse = await generateCompletion(baseSystemPolicy);
       } catch (error) {
         if (!(error instanceof AiProviderError)) throw error;
         if (error.category === "aborted") return;
@@ -283,10 +427,19 @@ export function createAiRouter(
           error_category: error.category,
           ...(error.providerStatus !== undefined ? { provider_status: error.providerStatus } : {}),
         });
-        response.status(503).json({
+        const rateLimited = error.category === "rate_limit";
+        const retryAfterSeconds = error.retryAfterSeconds !== undefined && Number.isFinite(error.retryAfterSeconds)
+          ? Math.min(300, Math.max(1, Math.ceil(error.retryAfterSeconds)))
+          : undefined;
+        if (rateLimited && retryAfterSeconds !== undefined) {
+          response.setHeader("Retry-After", String(retryAfterSeconds));
+        }
+        response.status(rateLimited ? 429 : 503).json({
           error: {
-            code: "ai_provider_unavailable",
-            message: "The question was saved, but the AI response could not be completed.",
+            code: rateLimited ? "ai_provider_rate_limited" : "ai_provider_unavailable",
+            message: rateLimited
+              ? "The question was saved. The AI service is busy; try again later."
+              : "The question was saved, but the AI response could not be completed.",
           },
           user_message: started.userMessage,
           assistant_message: null,
@@ -326,14 +479,7 @@ export function createAiRouter(
         const strictPolicy = buildStrictStandardsAllowlistPolicy(allowedDesignations);
         const retrySystemPolicy = [baseSystemPolicy, strictPolicy].filter(Boolean).join("\n\n");
         try {
-          const regeneratedResponse = await dependencies.generateResponse(
-            providerPrompt,
-            moduleName,
-            detectedLanguage,
-            retrySystemPolicy,
-            imageContext,
-            response.locals.aiAbortSignal as AbortSignal | undefined,
-          );
+          const regeneratedResponse = await generateCompletion(retrySystemPolicy);
           finalGuardResult = guardStandardsResponse({
             content: sanitizeAssistantContent(regeneratedResponse),
             userPrompt: canonicalPrompt,
@@ -345,6 +491,9 @@ export function createAiRouter(
         } catch (error) {
           if (!(error instanceof AiProviderError)) throw error;
           if (error.category === "aborted") return;
+          if (deadline?.signal.aborted) {
+            throw new PersistenceError(503, "ai_provider_unavailable", "The question was saved, but the AI response could not be completed.");
+          }
           providerFailureCategory = error.category;
           providerStatus = error.providerStatus;
         }
@@ -423,6 +572,8 @@ export function createAiRouter(
         error: { code: "ai_unavailable", message: "The AI service is temporarily unavailable." },
         ...(started ? { user_message: started.userMessage, assistant_message: null } : {}),
       });
+    } finally {
+      deadline?.dispose();
     }
   }
 
@@ -444,25 +595,29 @@ export function createAiRouter(
     }
   }
 
-  router.post("/api/ai", authenticate, rateLimiter, visionRateLimiter, safeAsync(async (request, response) => {
+  router.post("/api/ai", authenticate, beforeReplay(rateLimiter), beforeReplay(visionRateLimiter), checkRawSize, safeAsync(async (request, response) => {
     await runWithCapacity(response, async () => {
       const parsed = baseAiRequestSchema.safeParse(request.body);
       if (!parsed.success) {
         sendInvalidAiRequest(response);
         return;
       }
-      await handle(request, response, "tutor", 10, parsed.data);
+      await withGroqUsage(() => handle(request, response, "tutor", 10, parsed.data));
     });
   }));
 
-  router.post("/api/module", authenticate, rateLimiter, visionRateLimiter, safeAsync(async (request, response) => {
+  router.post("/api/module", authenticate, beforeReplay(rateLimiter), beforeReplay(visionRateLimiter), checkRawSize, safeAsync(async (request, response) => {
     await runWithCapacity(response, async () => {
       const parsed = moduleAiRequestSchema.safeParse(request.body);
       if (!parsed.success) {
         sendInvalidAiRequest(response, true);
         return;
       }
-      await handle(request, response, parsed.data.module, 15, parsed.data);
+      if (parsed.data.module === "tutor") {
+        await withGroqUsage(() => handle(request, response, parsed.data.module, 15, parsed.data));
+      } else {
+        await handle(request, response, parsed.data.module, 15, parsed.data);
+      }
     });
   }));
 

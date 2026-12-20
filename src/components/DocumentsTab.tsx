@@ -6,8 +6,13 @@ import { deleteDocument, listDocuments, uploadDocument, validateDocumentSelectio
 import type { AiImage } from '../images/imageApi';
 import { ImagesPanel } from './ImagesPanel';
 import { LibraryDeleteDialog } from './LibraryDeleteDialog';
+import type { DocumentsController, ImagesController } from './libraryController';
 
-type Props = { authenticated: boolean; lang: Language; onRequireAuth: () => void; onUseWithTutor: (document: AiDocument) => void; onUseImagesWithTutor: (images: AiImage[]) => void };
+type Props = { authenticated: boolean; lang: Language; onRequireAuth: () => void; onUseWithTutor: (document: AiDocument) => void; onUseImagesWithTutor: (images: AiImage[]) => void;
+  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers; `images` is the ImagesPanel (also rendered through its V12 view). */
+  renderV12?: (controller: DocumentsController, images: React.ReactNode) => React.ReactNode;
+  renderImagesV12?: (controller: ImagesController) => React.ReactNode;
+};
 
 const COPY = {
   ru: {
@@ -30,6 +35,8 @@ const COPY = {
   },
 } satisfies Record<Language, Record<string, string>>;
 
+export type DocumentsCopy = typeof COPY['ru'];
+
 function formatBytes(bytes: number, lang: Language): string { return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toLocaleString(lang, { maximumFractionDigits: 1 })} MB`; }
 function formatDate(value: string, lang: Language): string { return new Intl.DateTimeFormat(lang === 'kk' ? 'kk-KZ' : lang === 'ru' ? 'ru-KZ' : 'en', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)); }
 function documentStatus(document: AiDocument, lang: Language): { label: string; tone: string } {
@@ -48,7 +55,7 @@ function uploadError(error: unknown, lang: Language): string {
   return labels.uploadError;
 }
 
-export const DocumentsTab: React.FC<Props> = ({ authenticated, lang, onRequireAuth, onUseWithTutor, onUseImagesWithTutor }) => {
+export const DocumentsTab: React.FC<Props> = ({ authenticated, lang, onRequireAuth, onUseWithTutor, onUseImagesWithTutor, renderV12, renderImagesV12 }) => {
   const labels = COPY[lang];
   const inputRef = useRef<HTMLInputElement>(null);
   const [documents, setDocuments] = useState<AiDocument[]>([]);
@@ -60,9 +67,11 @@ export const DocumentsTab: React.FC<Props> = ({ authenticated, lang, onRequireAu
   const [pendingDelete, setPendingDelete] = useState<AiDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const load = useCallback(async () => {
+  // keepError: the refresh after a rejected upload must not clear that upload's error (it would be
+  // batched with setError(uploadError) and never render). A failed refresh still shows the list error.
+  const load = useCallback(async ({ keepError = false }: { keepError?: boolean } = {}) => {
     if (!authenticated) return;
-    setLoading(true); setError(null);
+    setLoading(true); if (!keepError) setError(null);
     try { setDocuments(await listDocuments()); setListFailed(false); } catch { setError(labels.loadError); setListFailed(true); } finally { setLoading(false); }
   }, [authenticated, labels.loadError]);
 
@@ -74,7 +83,7 @@ export const DocumentsTab: React.FC<Props> = ({ authenticated, lang, onRequireAu
     if (validationError) { setError(validationError); if (inputRef.current) inputRef.current.value = ''; return; }
     setUploading(true); setError(null); setNotice(null); setListFailed(false);
     try { const document = await uploadDocument(file); setDocuments((current) => [document, ...current.filter((item) => item.id !== document.id)]); setNotice(labels.uploadSuccess); }
-    catch (caught) { setError(uploadError(caught, lang)); void load(); }
+    catch (caught) { setError(uploadError(caught, lang)); void load({ keepError: true }); }
     finally { setUploading(false); if (inputRef.current) inputRef.current.value = ''; }
   }
 
@@ -84,6 +93,16 @@ export const DocumentsTab: React.FC<Props> = ({ authenticated, lang, onRequireAu
     try { await deleteDocument(pendingDelete.id); setDocuments((current) => current.filter((item) => item.id !== pendingDelete.id)); setPendingDelete(null); setNotice(labels.deleted); }
     catch { setError(labels.deleteError); }
     finally { setDeleting(false); }
+  }
+
+  if (renderV12) {
+    const controller: DocumentsController = {
+      lang, copy: labels, authenticated, requireAuth: onRequireAuth, accept: '.pdf,.docx,.txt,.md,.markdown',
+      documents, loading, uploading, error, listFailed, notice,
+      reload: () => { void load(); }, upload: (file) => { void onFile(file); }, useWithTutor: onUseWithTutor,
+      pendingDelete, deleting, requestDelete: setPendingDelete, cancelDelete: () => setPendingDelete(null), confirmDelete: () => { void confirmDelete(); },
+    };
+    return <>{renderV12(controller, authenticated ? <ImagesPanel lang={lang} onUseWithTutor={onUseImagesWithTutor} renderV12={renderImagesV12} /> : null)}</>;
   }
 
   if (!authenticated) return <section className="eq-library-guest"><LockKeyhole aria-hidden="true" /><p>{labels.login}</p><button type="button" onClick={onRequireAuth} className="eq-button eq-button--primary">{labels.signIn}</button></section>;

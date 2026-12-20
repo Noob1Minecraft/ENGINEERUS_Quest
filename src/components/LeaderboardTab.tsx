@@ -2,10 +2,13 @@ import React from 'react';
 import { UserProfile, Language } from '../types';
 import { TRANSLATIONS } from '../data';
 import { Trophy, Flame, Info } from 'lucide-react';
+import type { LeaderboardController } from './profileController';
 
 interface LeaderboardTabProps {
   user: UserProfile;
   lang: Language;
+  /** V12 presentation (behind the UI flag). Receives the same demo rows and the user's real counters. */
+  renderV12?: (controller: LeaderboardController) => React.ReactNode;
 }
 
 /**
@@ -25,6 +28,10 @@ export type LeaderboardRow = {
   university: string;
 };
 
+/** Row shape shared with the V12 leaderboard; always demonstration data. */
+export type LeaderboardEntry = LeaderboardRow;
+export type LeaderboardText = typeof TRANSLATIONS['ru'];
+
 /** Fixed illustrative rows (not real students or real scores). */
 export const LEADERBOARD_DEMO_ROWS: readonly LeaderboardRow[] = [
   { source: 'demo', rank: 1, name: 'Арман Сериков (Satbayev Univ)', xp: 1450, level: 15, streak: 18, university: 'Satbayev' },
@@ -35,8 +42,9 @@ export const LEADERBOARD_DEMO_ROWS: readonly LeaderboardRow[] = [
   { source: 'demo', rank: 6, name: 'Санжар Ибраев (KBTU)', xp: 510, level: 6, streak: 4, university: 'KBTU' },
 ];
 
-export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({ user, lang }) => {
+export const LeaderboardTab: React.FC<LeaderboardTabProps> = ({ user, lang, renderV12 }) => {
   const t = TRANSLATIONS[lang];
+  if (renderV12) return <>{renderV12({ lang, t, user, demoEntries: LEADERBOARD_DEMO_ROWS })}</>;
   const guest = user.id === 'guest';
 
   return (

@@ -10,8 +10,10 @@ const createDirectiveEntries = (apiOrigin: string, supabaseOrigin: string) => [
   // React currently renders two progress indicators with style attributes.
   // Keep this exception limited to styles; scripts do not allow unsafe-inline.
   ["style-src", ["'self'", "'unsafe-inline'"]],
-  // Profile v2 accepts HTTPS avatar URLs. data: and blob: remain disallowed.
-  ["img-src", ["'self'", "https:"]],
+  // Profile v2 accepts HTTPS avatar URLs. data: remains disallowed. blob: is allowed for images only,
+  // so <img> can preview files the user is about to upload (URL.createObjectURL, same-origin only);
+  // scripts, connections, frames and the default source never accept blob:.
+  ["img-src", ["'self'", "https:", "blob:"]],
   ["font-src", ["'self'"]],
   ["connect-src", [
     "'self'",
@@ -47,8 +49,26 @@ export function createFrontendContentSecurityPolicyDirectives(
   ) as Record<string, string[]>;
 }
 
-export function createContentSecurityPolicyDirectives(nodeEnv: string): Record<string, string[]> {
+export function createContentSecurityPolicyDirectives(
+  nodeEnv: string,
+  supabaseUrl = PRODUCTION_SUPABASE_ORIGIN,
+): Record<string, string[]> {
   const directives = createFrontendContentSecurityPolicyDirectives("production");
+  const configuredUrl = new URL(supabaseUrl);
+  const localHttp = nodeEnv !== "production"
+    && configuredUrl.protocol === "http:"
+    && ["localhost", "127.0.0.1", "[::1]"].includes(configuredUrl.hostname);
+  if ((configuredUrl.protocol !== "https:" && !localHttp)
+    || configuredUrl.username || configuredUrl.password || configuredUrl.hostname.includes("*")) {
+    throw new Error("Invalid Supabase origin for Content-Security-Policy");
+  }
+  // Use the configured project only, never a wildcard or request-supplied origin.
+  directives["connect-src"] = [
+    "'self'",
+    PRODUCTION_API_ORIGIN,
+    configuredUrl.origin,
+    configuredUrl.origin.replace(/^http/u, "ws"),
+  ];
 
   if (nodeEnv !== "production") {
     directives["connect-src"].push(

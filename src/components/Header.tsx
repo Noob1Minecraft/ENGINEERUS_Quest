@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { verifySystemIntegrity } from '../utils/integrity';
 import { ChevronDown, Flame, Globe, MessageSquareText, User, Zap } from 'lucide-react';
 import type { Language, UserProfile } from '../types';
 import { TRANSLATIONS } from '../data';
-import { verifySystemIntegrity } from '../utils/integrity';
 import { getNavigationLabel } from './appNavigation';
 import { BrandLogo } from './BrandLogo';
 

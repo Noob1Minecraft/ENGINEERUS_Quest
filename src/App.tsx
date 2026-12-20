@@ -3,6 +3,14 @@ import { UserProfile, Language, Quest, CanonicalUser } from './types';
 import { TRANSLATIONS, QUESTS } from './data';
 import { verifySystemIntegrity } from './utils/integrity';
 import { Header } from './components/Header';
+import type { ApplicationChrome } from './components/applicationChrome';
+import type { TutorController } from './components/tutorController';
+import type { DocumentsController, ImagesController } from './components/libraryController';
+import type { EngiMatchController, ProjectsController, RecruitmentController, RequestsController } from './components/collabController';
+import type { ChatController } from './components/chatController';
+import type { LeaderboardController, ProfileController } from './components/profileController';
+import type { AuthController, FeedbackController } from './components/authController';
+import type { AdminController } from './components/adminController';
 import { AppSidebar } from './components/AppSidebar';
 import { BottomNav } from './components/BottomNav';
 import { AuthModal } from './components/AuthModal';
@@ -87,11 +95,36 @@ function mapQuestDefinitions(definitions: QuestStateResponse['quests']): Record<
   }]));
 }
 
-export default function App() {
+export default function App({ chrome }: { chrome?: ApplicationChrome } = {}) {
+  // V12 presentation adapter. Supplied only by the V12 entry (UI flag, see src/uiMode.ts) or the
+  // localhost DEV preview; the legacy entry passes no chrome and keeps its original tree.
+  const v11Chrome = chrome;
+  const HeaderComponent = v11Chrome?.Header ?? Header;
+  const SidebarComponent = v11Chrome?.Sidebar ?? AppSidebar;
+  const BottomNavComponent = v11Chrome?.BottomNav ?? BottomNav;
+  const FooterComponent = v11Chrome?.Footer ?? React.Fragment;
+  const QuestsPage = v11Chrome?.Quests;
+  const LearningPage = v11Chrome?.Learning;
+  const TutorPage = v11Chrome?.Tutor;
+  const LibraryPage = v11Chrome?.Library;
+  const LibraryImagesView = v11Chrome?.LibraryImages;
+  const ProjectsPage = v11Chrome?.Projects;
+  const ProjectRecruitmentView = v11Chrome?.ProjectRecruitment;
+  const ProjectRequestsView = v11Chrome?.ProjectRequests;
+  const EngiMatchPage = v11Chrome?.EngiMatch;
+  const MessagesPage = v11Chrome?.Messages;
+  const ProfilePage = v11Chrome?.Profile;
+  const LeaderboardPage = v11Chrome?.Leaderboard;
+  const AuthDialogView = v11Chrome?.AuthDialog;
+  const FeedbackDialogView = v11Chrome?.FeedbackDialog;
+  const AdminPage = v11Chrome?.Admin;
+  const AdminGateView = v11Chrome?.AdminGate;
   const auth = useAuth();
   const [lang, setLang] = useState<Language>(() => resolveInitialLanguage(window.location.search, localStorage.getItem('lang')));
 
   const [activeTab, setActiveTab] = useState<string>(() => window.location.pathname === '/admin' ? 'admin' : 'home');
+  // DEV-only V12 collaboration pages replace the legacy layout for these tabs.
+  const collabV12 = Boolean((ProjectsPage && ProjectRecruitmentView && ProjectRequestsView && activeTab === 'projects') || (EngiMatchPage && activeTab === 'engimatch'));
   const [isAuthOpen, setIsAuthOpen] = useState<boolean>(false);
   const [betaParticipant, setBetaParticipant] = useState<BetaParticipant | null>(null);
   const [betaParticipantStatus, setBetaParticipantStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
@@ -112,6 +145,11 @@ export default function App() {
   const [gamificationStatus, setGamificationStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
 
   const t = TRANSLATIONS[lang];
+
+  useEffect(() => {
+    // Mandatory attribution token verification check
+    verifySystemIntegrity(t.attributionCaption);
+  }, [lang, t]);
   const featureLoadingLabel = lang === 'ru'
     ? 'Открываем раздел…'
     : lang === 'kk'
@@ -144,11 +182,6 @@ export default function App() {
     syncManualLanguageToUrl(language);
     setLang(language);
   }, []);
-
-  useEffect(() => {
-    // Mandatory attribution token verification check
-    verifySystemIntegrity(t.attributionCaption);
-  }, [lang, t]);
 
   useEffect(() => {
     if (auth.loading) return;
@@ -355,9 +388,9 @@ export default function App() {
   };
 
   return (
-    <div className="eq-app">
+    <div className={v11Chrome ? "eq-app v11-shell" : "eq-app"}>
       {/* Top Header */}
-      <Header
+      <HeaderComponent
         user={user}
         lang={lang}
         onSetLang={handleSetLanguage}
@@ -365,15 +398,16 @@ export default function App() {
         onSelectTab={setActiveTab}
         onOpenProfile={() => auth.user ? setActiveTab('profile') : setIsAuthOpen(true)}
         authenticated={Boolean(auth.user)}
+        {...(v11Chrome ? { authLoading: auth.loading, accountLoading } : {})}
         onOpenFeedback={() => setFeedbackOpen(true)}
       />
 
       <div className="eq-app__body">
-        <AppSidebar activeTab={activeTab} language={lang} onSelectTab={setActiveTab} showAdmin={adminAccess === 'allowed'} />
+        <SidebarComponent {...(v11Chrome ? { authenticated: Boolean(auth.user) } : {})} activeTab={activeTab} language={lang} onSelectTab={setActiveTab} showAdmin={adminAccess === 'allowed'} />
         <div className="eq-app__column">
-      <main className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}`}>
+      <main id={v11Chrome ? "v11-main" : undefined} tabIndex={v11Chrome ? -1 : undefined} className={`eq-app__main space-y-5 md:space-y-8${activeTab === 'ai' ? ' eq-app__main--workspace' : ''}${v11Chrome?.Dashboard && activeTab === 'home' ? ' v11-dashboard-main' : ''}${(QuestsPage && activeTab === 'quests') || (LearningPage && activeTab === 'roadmap') || (LibraryPage && activeTab === 'documents') || collabV12 || (ProfilePage && activeTab === 'profile') || (LeaderboardPage && activeTab === 'leaderboard') || (AdminGateView && activeTab === 'admin') ? ' v12-page-main' : ''}${TutorPage && activeTab === 'ai' ? ' v12-tutor-main' : ''}${MessagesPage && activeTab === 'messages' ? ' v12-chat-main' : ''}`}>
         {/* User Profile Stats Header Bar (Incorporating exact design from screenshot) */}
-        {activeTab !== 'profile' && activeTab !== 'home' && activeTab !== 'messages' && activeTab !== 'ai' && (
+        {activeTab !== 'profile' && activeTab !== 'home' && activeTab !== 'messages' && activeTab !== 'ai' && !(QuestsPage && activeTab === 'quests') && !(LearningPage && activeTab === 'roadmap') && !(LibraryPage && activeTab === 'documents') && !collabV12 && !(LeaderboardPage && activeTab === 'leaderboard') && !(AdminGateView && activeTab === 'admin') && (
           <div className="eq-context-stats">
             <Suspense fallback={<LoadingState label={featureLoadingLabel} />}>
               <ProfileStats user={user} lang={lang} onNavigateToQuest={handleNavigateToQuest} />
@@ -382,7 +416,12 @@ export default function App() {
         )}
 
         {/* Tab Content Routing */}
-        {activeTab === 'home' && (
+        {activeTab === 'home' && (v11Chrome?.Dashboard ? <v11Chrome.Dashboard
+          user={user} lang={lang} authenticated={Boolean(auth.user)} userId={auth.user?.id ?? null} authLoading={auth.loading}
+          account={account} accountLoading={accountLoading} gamification={gamification} gamificationStatus={gamificationStatus} quests={quests}
+          betaParticipant={betaParticipant} betaStatus={betaParticipantStatus} betaCompleting={betaCompleting}
+          onNavigate={handleNavigateToQuest} onRequireAuth={() => setIsAuthOpen(true)} onRetryOnboarding={() => void loadBetaParticipant()} onCompleteOnboarding={() => void completeOnboarding()}
+        /> : (
           <div className="space-y-4 sm:space-y-6 animate-fade-in">
             {auth.user && gamification && <GamificationPanel state={gamification} language={lang} onNavigate={setActiveTab} />}
             {auth.user && !gamification && gamificationStatus === 'loading' && <LoadingState label={lang === 'ru' ? 'Загружаем инженерный прогресс…' : lang === 'kk' ? 'Инженерлік прогресс жүктелуде…' : 'Loading engineering progress…'} />}
@@ -469,10 +508,17 @@ export default function App() {
               </div>
             </div>
           </div>
-        )}
+        ))}
 
         <Suspense fallback={<LoadingState label={featureLoadingLabel} />}>
-        {activeTab === 'quests' && (
+        {activeTab === 'quests' && QuestsPage && (
+          <QuestsPage
+            user={user} lang={lang} authenticated={Boolean(auth.user)} authLoading={auth.loading} accountLoading={accountLoading} account={account}
+            quests={quests} gamification={gamification} gamificationStatus={gamificationStatus}
+            onCompleteQuest={handleCompleteQuest} onNavigate={handleNavigateToQuest} onRequireAuth={() => setIsAuthOpen(true)}
+          />
+        )}
+        {activeTab === 'quests' && !QuestsPage && (
           <QuestsTab
             user={user}
             quests={quests}
@@ -483,7 +529,8 @@ export default function App() {
         )}
 
         {activeTab === 'leaderboard' && (
-          <LeaderboardTab user={user} lang={lang} />
+          <LeaderboardTab user={user} lang={lang}
+            {...(LeaderboardPage ? { renderV12: (controller: LeaderboardController) => <LeaderboardPage controller={controller} authenticated={Boolean(auth.user)} onRequireAuth={() => setIsAuthOpen(true)} /> } : {})} />
         )}
 
         {activeTab === 'ai' && (
@@ -501,12 +548,13 @@ export default function App() {
             imageContext={aiImages}
             onClearImageContext={() => setAiImages([])}
             onSelectImageContext={setAiImages}
+            {...(TutorPage ? { renderV12: (controller: TutorController) => <TutorPage controller={controller} onNavigate={handleNavigateToQuest} onRequireAuth={() => setIsAuthOpen(true)} /> } : {})}
           />
         )}
 
-        {activeTab === 'roadmap' && (
-          <RoadmapBooksTab lang={lang} />
-        )}
+        {activeTab === 'roadmap' && (LearningPage
+          ? <LearningPage lang={lang} onNavigate={handleNavigateToQuest} />
+          : <RoadmapBooksTab lang={lang} />)}
 
         {activeTab === 'profile' && (
           <ProfileTab
@@ -516,6 +564,7 @@ export default function App() {
             lang={lang}
             onRequireAuth={() => setIsAuthOpen(true)}
             onSignOut={auth.signOut}
+            {...(ProfilePage ? { renderV12: (controller: ProfileController) => <ProfilePage controller={controller} gamification={gamification} gamificationStatus={gamificationStatus} onNavigate={(tab) => handleNavigateToQuest(tab)} /> } : {})}
             onAccountChange={(updatedAccount) => {
               setAccount(updatedAccount);
               setUser((current) => ({
@@ -536,28 +585,47 @@ export default function App() {
             lang={lang}
             onRequireAuth={() => setIsAuthOpen(true)}
             onOpenConversation={(conversationId) => { setSelectedDirectConversation(conversationId); setActiveTab('messages'); }}
+            {...(ProjectsPage && ProjectRecruitmentView && ProjectRequestsView ? { renderV12: {
+              projects: (controller: ProjectsController) => <ProjectsPage controller={controller} />,
+              recruitment: (controller: RecruitmentController) => <ProjectRecruitmentView controller={controller} />,
+              requests: (controller: RequestsController) => <ProjectRequestsView controller={controller} />,
+            } } : {})}
           />
         )}
 
         {activeTab === 'engimatch' && (
-          <EngiMatchTab authenticated={Boolean(auth.user)} lang={lang} onRequireAuth={() => setIsAuthOpen(true)} />
+          <EngiMatchTab authenticated={Boolean(auth.user)} lang={lang} onRequireAuth={() => setIsAuthOpen(true)}
+            {...(EngiMatchPage ? { renderV12: (controller: EngiMatchController) => <EngiMatchPage controller={controller} onNavigate={handleNavigateToQuest} /> } : {})} />
         )}
 
         {activeTab === 'messages' && (
           <DirectChatTab authenticated={Boolean(auth.user)} currentUserId={account?.profile.id ?? null} lang={lang}
-            initialConversationId={selectedDirectConversation} onRequireAuth={() => setIsAuthOpen(true)} />
+            initialConversationId={selectedDirectConversation} onRequireAuth={() => setIsAuthOpen(true)}
+            {...(MessagesPage ? { renderV12: (controller: ChatController) => <MessagesPage controller={controller} /> } : {})} />
         )}
 
         {activeTab === 'documents' && (
           <DocumentsTab authenticated={Boolean(auth.user)} lang={lang} onRequireAuth={() => setIsAuthOpen(true)}
             onUseWithTutor={(document: AiDocument) => { setAiDocument({ id: document.id, name: document.original_filename }); setSelectedAiModule('tutor'); setActiveTab('ai'); }}
-            onUseImagesWithTutor={(images: AiImage[]) => { setAiImages(images.map((image) => ({ id: image.id, name: image.original_filename }))); setSelectedAiModule('tutor'); setActiveTab('ai'); }} />
+            onUseImagesWithTutor={(images: AiImage[]) => { setAiImages(images.map((image) => ({ id: image.id, name: image.original_filename }))); setSelectedAiModule('tutor'); setActiveTab('ai'); }}
+            {...(LibraryPage && LibraryImagesView ? {
+              renderV12: (controller: DocumentsController, images: React.ReactNode) => <LibraryPage controller={controller} images={images} />,
+              renderImagesV12: (controller: ImagesController) => <LibraryImagesView controller={controller} />,
+            } : {})} />
         )}
 
-        {activeTab === 'admin' && (
+        {/* V12 (DEV slot) only presents App's access states; AdminTab still mounts only when auth.user && allowed. */}
+        {activeTab === 'admin' && AdminGateView && !(auth.user && adminAccess === 'allowed') && (
+          <AdminGateView
+            state={!auth.user ? 'guest' : adminAccess === 'loading' || adminAccess === 'idle' ? 'loading' : adminAccess === 'error' ? 'error' : 'denied'}
+            lang={lang} onSignIn={() => setIsAuthOpen(true)} onRetry={() => void checkAdminAccess()}
+          />
+        )}
+        {activeTab === 'admin' && !(AdminGateView && !(auth.user && adminAccess === 'allowed')) && (
           !auth.user ? <ErrorState title={lang === 'ru' ? 'Войдите в аккаунт' : lang === 'kk' ? 'Аккаунтқа кіріңіз' : 'Sign in required'} description={lang === 'ru' ? 'Административная панель доступна только после входа.' : lang === 'kk' ? 'Әкімшілік панельге кіру үшін аккаунтқа кіріңіз.' : 'The admin panel is available only after sign-in.'} action={<button type="button" className="eq-button eq-button--primary" onClick={() => setIsAuthOpen(true)}>{lang === 'ru' ? 'Войти' : lang === 'kk' ? 'Кіру' : 'Sign in'}</button>} />
             : adminAccess === 'loading' || adminAccess === 'idle' ? <LoadingState label={lang === 'ru' ? 'Проверяем доступ…' : lang === 'kk' ? 'Қолжетімділік тексерілуде…' : 'Checking access…'} />
-              : adminAccess === 'allowed' ? <AdminTab lang={lang} currentUserId={auth.user.id} />
+              : adminAccess === 'allowed' ? <AdminTab lang={lang} currentUserId={auth.user.id}
+                {...(AdminPage ? { renderV12: (controller: AdminController) => <AdminPage controller={controller} /> } : {})} />
                 : adminAccess === 'error' ? <ErrorState title={lang === 'ru' ? 'Не удалось проверить доступ' : lang === 'kk' ? 'Қолжетімділікті тексеру мүмкін болмады' : 'Could not verify access'} action={<button type="button" className="eq-button eq-button--secondary" onClick={() => void checkAdminAccess()}>{lang === 'ru' ? 'Повторить' : lang === 'kk' ? 'Қайталау' : 'Try again'}</button>} />
                   : <ErrorState title={lang === 'ru' ? 'Нет доступа' : lang === 'kk' ? 'Қолжетімділік жоқ' : 'Access denied'} description={lang === 'ru' ? 'Для этого раздела нужна роль администратора.' : lang === 'kk' ? 'Бұл бөлім үшін әкімші рөлі қажет.' : 'An administrator role is required for this area.'} />
         )}
@@ -565,6 +633,7 @@ export default function App() {
 
       </main>
 
+      <FooterComponent>
       <footer className={`eq-footer${activeTab === 'ai' ? ' eq-footer--workspace' : ''}`}>
         <div className="eq-footer__inner">
           <p className="eq-footer__product">© 2026 Engineerus Quest • AI Learning Platform for Kazakhstan Engineering Students</p>
@@ -584,19 +653,22 @@ export default function App() {
           </div>
         </div>
       </footer>
+      </FooterComponent>
         </div>
       </div>
 
-      <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} lang={lang} showAdmin={adminAccess === 'allowed'} />
+      <BottomNavComponent {...(v11Chrome ? { authenticated: Boolean(auth.user) } : {})} activeTab={activeTab} onSelectTab={setActiveTab} lang={lang} showAdmin={adminAccess === 'allowed'} />
 
       {/* Modals */}
       <AuthModal
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         lang={lang}
+        {...(AuthDialogView ? { renderV12: (controller: AuthController) => <AuthDialogView controller={controller} /> } : {})}
       />
 
-      <BetaFeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} lang={lang} productArea={betaProductArea} />
+      <BetaFeedbackModal open={feedbackOpen} onClose={() => setFeedbackOpen(false)} lang={lang} productArea={betaProductArea}
+        {...(FeedbackDialogView ? { renderV12: (controller: FeedbackController) => <FeedbackDialogView controller={controller} /> } : {})} />
     </div>
   );
 }

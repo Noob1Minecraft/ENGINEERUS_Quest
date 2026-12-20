@@ -4,8 +4,12 @@ import type { Language } from '../types';
 import { ApiError } from '../utils/api';
 import { deleteImage, listImages, uploadImage, validateImageSelection, type AiImage } from '../images/imageApi';
 import { LibraryDeleteDialog } from './LibraryDeleteDialog';
+import type { ImagesController } from './libraryController';
 
-type Props = { lang: Language; onUseWithTutor: (images: AiImage[]) => void };
+type Props = { lang: Language; onUseWithTutor: (images: AiImage[]) => void;
+  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
+  renderV12?: (controller: ImagesController) => React.ReactNode;
+};
 
 const COPY = {
   ru: {
@@ -28,6 +32,8 @@ const COPY = {
   },
 } satisfies Record<Language, Record<string, string>>;
 
+export type ImagesCopy = typeof COPY['ru'];
+
 function formatBytes(bytes: number, lang: Language): string { return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toLocaleString(lang, { maximumFractionDigits: 1 })} MB`; }
 function formatDate(value: string, lang: Language): string { return new Intl.DateTimeFormat(lang === 'kk' ? 'kk-KZ' : lang === 'ru' ? 'ru-KZ' : 'en', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)); }
 function statusLabel(image: AiImage, lang: Language): string { return image.status === 'ready' ? COPY[lang].ready : image.status === 'failed' ? COPY[lang].failed : COPY[lang].processing; }
@@ -41,7 +47,7 @@ function imageError(error: unknown, lang: Language): string {
   return labels.uploadError;
 }
 
-export const ImagesPanel: React.FC<Props> = ({ lang, onUseWithTutor }) => {
+export const ImagesPanel: React.FC<Props> = ({ lang, onUseWithTutor, renderV12 }) => {
   const labels = COPY[lang];
   const inputRef = useRef<HTMLInputElement>(null);
   const [images, setImages] = useState<AiImage[]>([]);
@@ -102,6 +108,17 @@ export const ImagesPanel: React.FC<Props> = ({ lang, onUseWithTutor }) => {
   }
 
   const selectedImages = selected.map((id) => images.find((image) => image.id === id)).filter((image): image is AiImage => Boolean(image));
+
+  if (renderV12) {
+    const controller: ImagesController = {
+      lang, copy: labels, accept: 'image/jpeg,image/png,image/webp',
+      images, selected, selectedImages, toggle, useSelectedWithTutor: () => onUseWithTutor(selectedImages),
+      hasMore: Boolean(cursor), loadMore: () => { void loadMore(); }, loading, loadingMore, uploading, error, listFailed, notice,
+      reload: () => { void load(); }, upload: (file) => { void onFile(file); },
+      pendingDelete, deleting, requestDelete: setPendingDelete, cancelDelete: () => setPendingDelete(null), confirmDelete: () => { void confirmDelete(); },
+    };
+    return <>{renderV12(controller)}</>;
+  }
 
   return <section aria-labelledby="images-heading" className="eq-image-library space-y-4 border-t border-slate-200 pt-7">
     {/* Image captions retain overflow-wrap:anywhere through the compact-grid stylesheet. */}

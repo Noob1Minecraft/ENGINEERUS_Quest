@@ -35,6 +35,7 @@ import {
 } from '../projects/projectApi';
 import { createDirectConversation } from '../directChat/directChatApi';
 import { Button, EmptyState, LoadingState } from './ui';
+import type { RecruitmentController, RequestsController } from './collabController';
 
 const COPY = {
   ru: {
@@ -65,6 +66,8 @@ const COPY = {
     noApplications: 'You do not have any active applications yet.', noInvitations: 'There are no new invitations.', pending: 'Awaiting decision', accepted: 'Accepted', rejected: 'Rejected', withdrawn: 'Withdrawn', cancelled: 'Cancelled', expired: 'Expired', loading: 'Loading project requests…',
   },
 } satisfies Record<Language, Record<string, string>>;
+
+export type RecruitmentCopy = typeof COPY['ru'];
 
 type RoleForm = {
   title: string;
@@ -180,13 +183,15 @@ function RoleStatus({ role, lang }: { role: ProjectRole; lang: Language }) {
 }
 
 export function ProjectRecruitmentPanel({
-  project, owner, taxonomies, lang, onOpenConversation,
+  project, owner, taxonomies, lang, onOpenConversation, renderV12,
 }: {
   project: ProjectDetail;
   owner: boolean;
   taxonomies: ProfileTaxonomies;
   lang: Language;
   onOpenConversation?: (conversationId: string) => void;
+  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
+  renderV12?: (controller: RecruitmentController) => React.ReactNode;
 }) {
   const copy = COPY[lang];
   const [roles, setRoles] = useState<ProjectRole[]>([]);
@@ -267,6 +272,26 @@ export function ProjectRecruitmentPanel({
     });
   }
 
+  if (renderV12) {
+    const controller: RecruitmentController = {
+      lang, copy, project, owner, taxonomies, canAddRole: owner && ['draft', 'open', 'in_progress'].includes(project.status),
+      roles, applicationsForRole: (roleId) => applicationsByRole.get(roleId) ?? [], invitations, candidates,
+      loading, saving, error, notice, creating, editingId, form, setForm,
+      startCreate: () => { setCreating(true); setEditingId(null); setForm(EMPTY_ROLE); }, cancelEditor: () => { setCreating(false); setEditingId(null); },
+      saveRole: () => { void saveRole(); }, editRole,
+      closeRole: (role) => { void action(() => closeProjectRole(role.id), 'Role closed.'); },
+      inviteeFor: (roleId) => invitees[roleId] ?? '', setInvitee: (roleId, profileId) => setInvitees((current) => ({ ...current, [roleId]: profileId })),
+      noteFor: (key) => notes[key] ?? '', setNote: (key, value) => setNotes((current) => ({ ...current, [key]: value })),
+      invite: (role) => { void action(() => inviteToProjectRole(role.id, invitees[role.id], notes[`invite-${role.id}`] ?? ''), 'Invitation sent.'); },
+      apply: (role) => { void action(() => applyToProjectRole(role.id, notes[role.id] ?? ''), 'Application sent.'); },
+      acceptApplication: (application) => { void action(() => acceptProjectApplication(application.id), 'Application accepted.'); },
+      rejectApplication: (application) => { void action(() => rejectProjectApplication(application.id), 'Application rejected.'); },
+      cancelInvitation: (invitation) => { void action(() => cancelProjectInvitation(invitation.id), 'Invitation cancelled.'); },
+      openConversation: (profileId) => { void openConversation(profileId); },
+    };
+    return <>{renderV12(controller)}</>;
+  }
+
   if (loading) return <LoadingState label={copy.loading} />;
   return (
     <section className="eq-recruitment" aria-labelledby="project-roles-title">
@@ -302,7 +327,9 @@ export function ProjectRecruitmentPanel({
   );
 }
 
-export function ProjectRequestsPanel({ lang, onOpenConversation }: { lang: Language; onOpenConversation?: (conversationId: string) => void }) {
+export function ProjectRequestsPanel({ lang, onOpenConversation, renderV12 }: { lang: Language; onOpenConversation?: (conversationId: string) => void;
+  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
+  renderV12?: (controller: RequestsController) => React.ReactNode }) {
   const copy = COPY[lang];
   const [applications, setApplications] = useState<ProjectApplication[]>([]);
   const [invitations, setInvitations] = useState<ProjectInvitation[]>([]);
@@ -322,6 +349,16 @@ export function ProjectRequestsPanel({ lang, onOpenConversation }: { lang: Langu
     setError('');
     try { const { conversation_id } = await createDirectConversation(profileId, projectId); onOpenConversation?.(conversation_id); }
     catch { setError(errorMessage(lang)); }
+  }
+  if (renderV12) {
+    const controller: RequestsController = {
+      lang, copy, applications, invitations, loading, error,
+      withdraw: (application) => { void action(() => withdrawProjectApplication(application.id)); },
+      acceptInvitation: (invitation) => { void action(() => acceptProjectInvitation(invitation.id)); },
+      rejectInvitation: (invitation) => { void action(() => rejectProjectInvitation(invitation.id)); },
+      openConversation: (profileId, projectId) => { void openConversation(profileId, projectId); },
+    };
+    return <>{renderV12(controller)}</>;
   }
   if (loading) return <LoadingState label={copy.loading} />;
   return <section className="eq-requests" aria-labelledby="project-requests-title">
