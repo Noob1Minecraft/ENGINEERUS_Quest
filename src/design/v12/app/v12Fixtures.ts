@@ -534,6 +534,7 @@ export function installChatFixture(language: 'ru' | 'kk' | 'en', mode: string) {
   const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } });
   const fail = () => json({ error: { code: 'demo_unavailable', message: 'Synthetic failure' } }, 500);
   const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+  const blockedByMe = new Set<string>();
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.origin);
     const method = (init?.method ?? 'GET').toUpperCase();
@@ -562,9 +563,18 @@ export function installChatFixture(language: 'ru' | 'kk' | 'en', mode: string) {
       conversations = [created, ...conversations];
       return json({ conversation_id: created.id });
     }
+    // Blocks mirror the server: idempotent 204s; while either side has blocked the other, sending
+    // returns 403 direct_chat_blocked. The message "blocked" simulates the other person's block.
+    const blockMatch = path.match(/^\/api\/direct-chat\/blocks\/([^/]+)$/);
+    if (blockMatch && method === 'POST') { blockedByMe.add(decodeURIComponent(blockMatch[1])); return new Response(null, { status: 204 }); }
+    if (blockMatch && method === 'DELETE') { blockedByMe.delete(decodeURIComponent(blockMatch[1])); return new Response(null, { status: 204 }); }
     let m = path.match(/^\/api\/direct-conversations\/([^/]+)\/messages$/);
     if (m && method === 'POST') {
       if (String(body.content).trim().toLowerCase() === 'fail') return fail();
+      const target = conversations.find(x => x.id === m![1])?.other_user.id;
+      if ((target && blockedByMe.has(target)) || String(body.content).trim().toLowerCase() === 'blocked') {
+        return json({ error: { code: 'direct_chat_blocked', message: 'Direct messaging is not allowed for this account relationship.' } }, 403);
+      }
       const created: M = { id: `m-${++seq}`, conversation_id: m[1], sender_id: ME, client_message_id: body.client_message_id, content: body.content, created_at: new Date().toISOString(), edited_at: null };
       messages.push(created);
       const c = conversations.find(x => x.id === m![1]); if (c) c.updated_at = created.created_at;

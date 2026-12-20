@@ -107,6 +107,10 @@ export type RequestsController = {
   invitations: ProjectInvitation[];
   loading: boolean;
   error: string;
+  /** Id of the application/invitation whose request is in flight (one at a time). */
+  busyId: string | null;
+  /** Success notice key (English), localized by the V12 copy. */
+  notice: string;
   withdraw: (application: ProjectApplication) => void;
   acceptInvitation: (invitation: ProjectInvitation) => void;
   rejectInvitation: (invitation: ProjectInvitation) => void;

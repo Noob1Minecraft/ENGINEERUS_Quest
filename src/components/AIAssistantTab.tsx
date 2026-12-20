@@ -906,6 +906,7 @@ export const AIAssistantTab: React.FC<AIAssistantTabProps> = ({
     dialogRef: managementDialogRef,
     initialFocusRef: managementInitialFocusRef,
     returnFocusRef: dialogReturnFocusRef,
+    enabled: !renderV12,
   });
 
   const sessionActions = (session: ChatSession, selected: boolean, inverted = false) => (

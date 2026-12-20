@@ -46,7 +46,9 @@ type Props = TutorChromeProps;
  */
 export function TutorV12({ controller: c, onNavigate, onRequireAuth }: Props) {
   const t = TUTOR_COPY[c.lang];
-  const [historyOpen, setHistoryOpen] = useState(true);
+  // The history column starts open only where it fits beside the conversation (>= 1280 px);
+  // below that it starts collapsed and the toggle / sheet still open it.
+  const [historyOpen, setHistoryOpen] = useState(() => typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1280px)').matches);
   const [historySheet, setHistorySheet] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -611,6 +613,8 @@ function SavedView({ c, t }: { c: TutorController; t: TutorCopy }) {
   const guest = !c.authenticatedUserId;
   // Destructive: asks first with a V12 dialog (legacy asks with window.confirm, same question).
   const [confirmClear, setConfirmClear] = useState(false);
+  // Deleting one saved solution is irreversible (device storage only): it asks first too.
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
   // After a note is deleted, keep keyboard focus in the list: the next card, else the previous, else search.
   const removeNote = (id: string) => {
@@ -646,6 +650,16 @@ function SavedView({ c, t }: { c: TutorController; t: TutorCopy }) {
           size="sm"
           footer={<><Button variant="secondary" data-autofocus onClick={() => setConfirmClear(false)}>{t.cancel}</Button><Button variant="danger" leadingIcon={<Trash2 />} onClick={() => { setConfirmClear(false); c.clearSavedNotesConfirmed(); }}>{t.clearAll}</Button></>}
         />
+        <Dialog
+          className="v12-root"
+          open={pendingDelete !== null}
+          onClose={() => setPendingDelete(null)}
+          title={t.deleteNoteTitle}
+          description={t.deleteNoteBody}
+          closeLabel={t.close}
+          size="sm"
+          footer={<><Button variant="secondary" data-autofocus onClick={() => setPendingDelete(null)}>{t.cancel}</Button><Button variant="danger" leadingIcon={<Trash2 />} onClick={() => { const id = pendingDelete; setPendingDelete(null); if (id) removeNote(id); }}>{t.deleteShort}</Button></>}
+        />
 
         {c.savedNotes.length > 0 && (
           <div className="v12-saved__controls">
@@ -677,7 +691,7 @@ function SavedView({ c, t }: { c: TutorController; t: TutorCopy }) {
           )
           : (
             <ul ref={listRef} className="v12-saved__list" role="list">
-              {c.filteredSavedNotes.map(note => <li key={note.id}><SavedCard c={c} t={t} note={note} onDelete={removeNote} /></li>)}
+              {c.filteredSavedNotes.map(note => <li key={note.id}><SavedCard c={c} t={t} note={note} onDelete={setPendingDelete} /></li>)}
             </ul>
           )}
       </div>

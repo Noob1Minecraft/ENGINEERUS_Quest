@@ -113,7 +113,9 @@ test('inbox and transcript show only data the API returns (unread, own preview, 
   assert.equal(doc.querySelector('.v12-chat__back')?.textContent, c.copy.back, 'accessible return to the inbox');
   // No unsupported features are presented.
   const text = doc.body.textContent ?? '';
-  for (const word of [/load older/i, /block/i, /typing/i, /attach/i, /delivered|seen|read receipt/i]) assert.doesNotMatch(text, word);
+  for (const word of [/load older/i, /typing/i, /attach/i, /delivered|seen|read receipt/i]) assert.doesNotMatch(text, word);
+  // Blocking is a real backend capability (phase 2): offered for the open conversation.
+  assert.ok([...doc.querySelectorAll('.v12-chat__block')].some(button => button.textContent === CHAT_COPY.en.block));
 });
 
 test('date helpers: today shows time, other days the date; day labels Today/Yesterday', () => {

@@ -167,6 +167,10 @@ function FeedbackDetail({ c, t, item, headingRef }: { c: AdminController; t: Adm
 function AdminsPanel({ c, t }: { c: AdminController; t: AdminV12Copy }) {
   const l = c.copy;
   const [pendingRevoke, setPendingRevoke] = useState<{ id: string; name: string } | null>(null);
+  // Granting administrator rights is a privileged change: it asks first, like revoking.
+  const [pendingGrant, setPendingGrant] = useState<{ id: string; name: string } | null>(null);
+  // One request per confirmation: a fast double click lands before the dialog state re-renders.
+  const confirmHandled = useRef(false);
   const tooShort = c.query.trim().length < 2;
   return (
     <div className="v12-admin__roles">
@@ -186,7 +190,7 @@ function AdminsPanel({ c, t }: { c: AdminController; t: AdminV12Copy }) {
                 {self
                   ? <Badge tone="accent">{l.current}</Badge>
                   : (
-                    <Button variant="danger" size="sm" leadingIcon={<UserMinus />} disabled={c.busyId === admin.user_id} loading={c.busyId === admin.user_id} aria-haspopup="dialog" onClick={() => setPendingRevoke({ id: admin.user_id, name })}>
+                    <Button variant="danger" size="sm" leadingIcon={<UserMinus />} disabled={c.busyId === admin.user_id} loading={c.busyId === admin.user_id} aria-haspopup="dialog" onClick={() => { confirmHandled.current = false; setPendingRevoke({ id: admin.user_id, name }); }}>
                       {l.removeAdmin}
                     </Button>
                   )}
@@ -212,7 +216,7 @@ function AdminsPanel({ c, t }: { c: AdminController; t: AdminV12Copy }) {
                   <span className="v12-admin__who"><strong>{name}</strong><span>{user.username ? `@${user.username}` : user.user_id.slice(0, 8)}</span></span>
                   {user.is_admin
                     ? <Badge tone="success">{t.isAdmin}</Badge>
-                    : <Button variant="secondary" size="sm" leadingIcon={<UserPlus />} disabled={c.busyId === user.user_id} loading={c.busyId === user.user_id} onClick={() => c.promote(user.user_id)}>{l.makeAdmin}</Button>}
+                    : <Button variant="secondary" size="sm" leadingIcon={<UserPlus />} disabled={c.busyId === user.user_id} loading={c.busyId === user.user_id} onClick={() => { confirmHandled.current = false; setPendingGrant({ id: user.user_id, name }); }}>{l.makeAdmin}</Button>}
                 </li>
               );
             })}
@@ -232,7 +236,23 @@ function AdminsPanel({ c, t }: { c: AdminController; t: AdminV12Copy }) {
         footer={(
           <>
             <Button variant="secondary" data-autofocus onClick={() => setPendingRevoke(null)}>{t.cancel}</Button>
-            <Button variant="danger" leadingIcon={<UserMinus />} onClick={() => { const target = pendingRevoke; setPendingRevoke(null); if (target) c.revokeConfirmed(target.id); }}>{l.removeAdmin}</Button>
+            <Button variant="danger" leadingIcon={<UserMinus />} onClick={() => { if (confirmHandled.current) return; confirmHandled.current = true; const target = pendingRevoke; setPendingRevoke(null); if (target) c.revokeConfirmed(target.id); }}>{l.removeAdmin}</Button>
+          </>
+        )}
+      />
+
+      <Dialog
+        className="v12-root v12-admin-confirm"
+        open={Boolean(pendingGrant)}
+        onClose={() => setPendingGrant(null)}
+        title={t.grantTitle}
+        description={pendingGrant ? t.grantBody(pendingGrant.name) : undefined}
+        closeLabel={t.close}
+        size="sm"
+        footer={(
+          <>
+            <Button variant="secondary" data-autofocus onClick={() => setPendingGrant(null)}>{t.cancel}</Button>
+            <Button variant="primary" leadingIcon={<UserPlus />} onClick={() => { if (confirmHandled.current) return; confirmHandled.current = true; const target = pendingGrant; setPendingGrant(null); if (target) c.promote(target.id); }}>{l.makeAdmin}</Button>
           </>
         )}
       />

@@ -175,7 +175,7 @@ test('recruitment: legacy English notices are shown localised', () => {
 test('requests: expired invitations cannot be accepted; pending applications can be withdrawn', () => {
   const base = recruitmentBase('en');
   const controller: RequestsController = {
-    lang: 'en', copy: base.copy, loading: false, error: '', withdraw: noop, acceptInvitation: noop, rejectInvitation: noop, openConversation: noop,
+    lang: 'en', copy: base.copy, loading: false, error: '', busyId: null, notice: '', withdraw: noop, acceptInvitation: noop, rejectInvitation: noop, openConversation: noop,
     applications: [application('a1', 'pending')],
     invitations: [invitation('i1', 'pending', '2099-01-01T00:00:00.000Z'), invitation('i2', 'pending', '2000-01-01T00:00:00.000Z')],
   };

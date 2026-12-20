@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CircleDot, MessageCircle, Plus, Send, UserPlus, X } from 'lucide-react';
 import type {
   Language,
@@ -233,11 +233,16 @@ export function ProjectRecruitmentPanel({
     role.id, applications.filter(({ role_id }) => role_id === role.id),
   ])), [roles, applications]);
 
+  // One recruitment request at a time: a second click before the first finishes is ignored
+  // (the disabled state alone can lag a re-render behind a fast double click).
+  const actionInFlight = useRef(false);
   async function action(run: () => Promise<unknown>, success: string): Promise<void> {
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
     setSaving(true); setError(''); setNotice('');
     try { await run(); await refresh(); setNotice(success); }
     catch { setError(errorMessage(lang)); }
-    finally { setSaving(false); }
+    finally { actionInFlight.current = false; setSaving(false); }
   }
 
   async function openConversation(profileId: string): Promise<void> {
@@ -335,6 +340,9 @@ export function ProjectRequestsPanel({ lang, onOpenConversation, renderV12 }: { 
   const [invitations, setInvitations] = useState<ProjectInvitation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  const busyRef = useRef<string | null>(null);
 
   async function refresh(): Promise<void> {
     const [applicationRows, invitationRows] = await Promise.all([listMyProjectApplications(), listMyProjectInvitations()]);
@@ -350,12 +358,21 @@ export function ProjectRequestsPanel({ lang, onOpenConversation, renderV12 }: { 
     try { const { conversation_id } = await createDirectConversation(profileId, projectId); onOpenConversation?.(conversation_id); }
     catch { setError(errorMessage(lang)); }
   }
+  // V12: one request at a time, with the row's id exposed so its buttons show progress, and a success
+  // notice (English key, localized by the V12 copy) after the list refreshes.
+  async function guardedAction(id: string, run: () => Promise<unknown>, success: string): Promise<void> {
+    if (busyRef.current) return;
+    busyRef.current = id; setBusyId(id); setError(''); setNotice('');
+    try { await run(); await refresh(); setNotice(success); }
+    catch { setError(errorMessage(lang)); }
+    finally { busyRef.current = null; setBusyId(null); }
+  }
   if (renderV12) {
     const controller: RequestsController = {
-      lang, copy, applications, invitations, loading, error,
-      withdraw: (application) => { void action(() => withdrawProjectApplication(application.id)); },
-      acceptInvitation: (invitation) => { void action(() => acceptProjectInvitation(invitation.id)); },
-      rejectInvitation: (invitation) => { void action(() => rejectProjectInvitation(invitation.id)); },
+      lang, copy, applications, invitations, loading, error, busyId, notice,
+      withdraw: (application) => { void guardedAction(application.id, () => withdrawProjectApplication(application.id), 'Application withdrawn.'); },
+      acceptInvitation: (invitation) => { void guardedAction(invitation.id, () => acceptProjectInvitation(invitation.id), 'Invitation accepted.'); },
+      rejectInvitation: (invitation) => { void guardedAction(invitation.id, () => rejectProjectInvitation(invitation.id), 'Invitation declined.'); },
       openConversation: (profileId, projectId) => { void openConversation(profileId, projectId); },
     };
     return <>{renderV12(controller)}</>;

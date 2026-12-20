@@ -19,7 +19,7 @@ export const BetaFeedbackModal: React.FC<Props> = ({ open, lang, productArea, on
   const [state, setState] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
   const dialogRef = useRef<HTMLDivElement>(null);
   const categoryRef = useRef<HTMLSelectElement>(null);
-  useDialogFocus({ open, onClose, dialogRef, initialFocusRef: categoryRef });
+  useDialogFocus({ open, onClose, dialogRef, initialFocusRef: categoryRef, enabled: !renderV12 });
   const isEn = lang === 'en';
   const isKk = lang === 'kk';
   const title = isKk ? 'Бета-пікір жіберу' : isEn ? 'Send beta feedback' : 'Отправить бета-отзыв';

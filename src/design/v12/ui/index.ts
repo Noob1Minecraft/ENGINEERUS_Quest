@@ -5,6 +5,7 @@ export { Badge, StatusIndicator, Avatar, type BadgeProps, type StatusKind } from
 export { Tabs, TabPanel, SegmentedControl, type TabItem, type SegmentOption } from './Tabs';
 export { Input, Textarea, Select, Checkbox, Switch, type InputProps, type TextareaProps, type SelectProps } from './Field';
 export { Dialog, Sheet, type DialogProps } from './Dialog';
+export { ConfirmScope, useConfirm, type ConfirmRequest } from './Confirm';
 export { DropdownMenu, type MenuItem } from './Menu';
 export { Tooltip } from './Tooltip';
 export { Alert, ToastProvider, useToast, type FeedbackTone, type ToastOptions } from './Feedback';

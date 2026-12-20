@@ -8,6 +8,11 @@ type DialogFocusOptions = {
   dialogRef: ElementRef<HTMLElement>;
   initialFocusRef: ElementRef<HTMLElement>;
   returnFocusRef?: ElementRef<HTMLElement>;
+  /**
+   * false when another dialog implementation owns this dialog (the V12 <dialog> handles Escape, focus
+   * trap and focus return itself). Running both made Escape call onClose twice and raced focus return.
+   */
+  enabled?: boolean;
 };
 
 const FOCUSABLE_SELECTOR = [
@@ -26,13 +31,13 @@ function focusableElements(dialog: HTMLElement): HTMLElement[] {
   ));
 }
 
-export function useDialogFocus({ open, onClose, dialogRef, initialFocusRef, returnFocusRef }: DialogFocusOptions): void {
+export function useDialogFocus({ open, onClose, dialogRef, initialFocusRef, returnFocusRef, enabled = true }: DialogFocusOptions): void {
   const previousFocus = useRef<HTMLElement | null>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !enabled) return;
 
     previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const focusFrame = window.requestAnimationFrame(() => {
@@ -85,5 +90,5 @@ export function useDialogFocus({ open, onClose, dialogRef, initialFocusRef, retu
       }
       if (previousFocus.current?.isConnected) previousFocus.current?.focus({ preventScroll: true });
     };
-  }, [dialogRef, initialFocusRef, open, returnFocusRef]);
+  }, [dialogRef, enabled, initialFocusRef, open, returnFocusRef]);
 }

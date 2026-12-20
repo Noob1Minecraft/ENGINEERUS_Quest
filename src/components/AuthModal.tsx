@@ -32,7 +32,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [submitting, setSubmitting] = useState<boolean>(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
-  useDialogFocus({ open: isOpen, onClose, dialogRef, initialFocusRef: emailInputRef });
+  useDialogFocus({ open: isOpen, onClose, dialogRef, initialFocusRef: emailInputRef, enabled: !renderV12 });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

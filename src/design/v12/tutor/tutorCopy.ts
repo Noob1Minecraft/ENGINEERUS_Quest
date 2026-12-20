@@ -13,14 +13,14 @@ type Copy = {
   savedSearch: string; savedSearchPlaceholder: string; savedFilter: string; all: string; clearAll: string; clearAllBody: string; savedEmptyTitle: string; savedEmptyBody: string; askTutor: string;
   noMatchTitle: string; noMatchBody: string; download: string; deleteSaved: string; question: string;
   chatShort: string; savedShort: string; savedTitle: string; savedStorage: (days: number, max: number) => string; savedGuest: string; savedCount: (shown: number, total: number) => string;
-  resetFilters: string; expand: string; collapse: string; downloadShort: string; deleteShort: string; today: string; moduleDivider: (module: string) => string; welcomeModule: (module: string) => string; transcriptLabel: string;
+  resetFilters: string; expand: string; collapse: string; downloadShort: string; deleteShort: string; deleteNoteTitle: string; deleteNoteBody: string; today: string; moduleDivider: (module: string) => string; welcomeModule: (module: string) => string; transcriptLabel: string;
   guidedLabel: string; guidedHelp: string; guidedCheck: string; sendsTo: (module: string) => string; changeModule: string;
   replyFrom: (module: string, time: string) => string; yourMessage: (time: string) => string; retryHint: string;
 };
 
 const ru: Copy = {
   savedTitle: 'Сохранённые решения', savedStorage: (d, m) => `Хранятся только на этом устройстве: до ${d} дней, не более ${m} решений.`, savedGuest: 'Без входа сохранённые решения не переживут перезагрузку страницы.', savedCount: (s, n) => s === n ? `Решений: ${n}` : `Показано ${s} из ${n}`,
-  resetFilters: 'Сбросить фильтры', expand: 'Показать полностью', collapse: 'Свернуть', downloadShort: 'Скачать .txt', deleteShort: 'Удалить',
+  resetFilters: 'Сбросить фильтры', expand: 'Показать полностью', collapse: 'Свернуть', downloadShort: 'Скачать .txt', deleteShort: 'Удалить', deleteNoteTitle: 'Удалить сохранённое решение?', deleteNoteBody: 'Решения хранятся только на этом устройстве, поэтому восстановить его будет нельзя.',
   chatShort: 'Чат', savedShort: 'Сохранённые',
   today: 'Сегодня', moduleDivider: m => `Модуль: ${m}`, welcomeModule: m => `Опишите задачу и исходные данные — ответит модуль ${m}.`, transcriptLabel: 'Сообщения беседы',
   guidedLabel: 'Продолжить с тьютором', guidedHelp: 'Кнопка отправляет этот текст в текущую беседу.', guidedCheck: 'Проверить моё решение…', sendsTo: m => `Отправка в ${m}`, changeModule: 'Сменить модуль',
@@ -40,7 +40,7 @@ const ru: Copy = {
 
 const kk: Copy = {
   savedTitle: 'Сақталған шешімдер', savedStorage: (d, m) => `Тек осы құрылғыда сақталады: ${d} күнге дейін, ${m} шешімнен аспайды.`, savedGuest: 'Кірмей сақталған шешімдер бетті қайта жүктегенде жойылады.', savedCount: (s, n) => s === n ? `Шешімдер: ${n}` : `${n} ішінен ${s} көрсетілген`,
-  resetFilters: 'Сүзгілерді тазалау', expand: 'Толық көрсету', collapse: 'Жию', downloadShort: '.txt жүктеу', deleteShort: 'Жою',
+  resetFilters: 'Сүзгілерді тазалау', expand: 'Толық көрсету', collapse: 'Жию', downloadShort: '.txt жүктеу', deleteShort: 'Жою', deleteNoteTitle: 'Сақталған шешімді жою керек пе?', deleteNoteBody: 'Шешімдер тек осы құрылғыда сақталады, сондықтан оны қалпына келтіру мүмкін болмайды.',
   chatShort: 'Чат', savedShort: 'Сақталған',
   today: 'Бүгін', moduleDivider: m => `Модуль: ${m}`, welcomeModule: m => `Есепті және бастапқы деректерді сипаттаңыз — ${m} модулі жауап береді.`, transcriptLabel: 'Әңгіме хабарлары',
   guidedLabel: 'Тьютормен жалғастыру', guidedHelp: 'Батырма осы мәтінді ағымдағы әңгімеге жібереді.', guidedCheck: 'Шешімімді тексеру…', sendsTo: m => `${m} модуліне жіберу`, changeModule: 'Модульді ауыстыру',
@@ -60,7 +60,7 @@ const kk: Copy = {
 
 const en: Copy = {
   savedTitle: 'Saved solutions', savedStorage: (d, m) => `Stored on this device only: up to ${d} days, at most ${m} solutions.`, savedGuest: 'Without signing in, saved solutions do not survive a page reload.', savedCount: (s, n) => s === n ? `Solutions: ${n}` : `Showing ${s} of ${n}`,
-  resetFilters: 'Reset filters', expand: 'Show in full', collapse: 'Collapse', downloadShort: 'Download .txt', deleteShort: 'Delete',
+  resetFilters: 'Reset filters', expand: 'Show in full', collapse: 'Collapse', downloadShort: 'Download .txt', deleteShort: 'Delete', deleteNoteTitle: 'Delete this saved solution?', deleteNoteBody: 'Saved solutions are stored only on this device, so it cannot be restored.',
   chatShort: 'Chat', savedShort: 'Saved',
   today: 'Today', moduleDivider: m => `Module: ${m}`, welcomeModule: m => `Describe the problem and the given data — ${m} will answer.`, transcriptLabel: 'Conversation messages',
   guidedLabel: 'Continue with the Tutor', guidedHelp: 'Each button sends its text to this conversation.', guidedCheck: 'Check my solution…', sendsTo: m => `Sends to ${m}`, changeModule: 'Change module',

@@ -189,9 +189,20 @@ test('V12 admin actions go through AdminTab (same requests); revoke requires the
     await view.settle();
     assert.ok(calls.some(call => call.url === '/api/admin/users?query=da&limit=20'));
     const grant = [...view.doc.querySelectorAll('.v12-admin__roles button')].find(button => button.textContent === latest!.copy.makeAdmin) as HTMLButtonElement;
+    // Grant (phase 2): opening the confirmation sends nothing; Cancel sends nothing; Confirm sends the POST once.
     await act(async () => grant.click());
+    let grantDialog = view.doc.querySelector('dialog[open]')!;
+    assert.match(grantDialog.textContent ?? '', new RegExp(ADMIN_COPY.en.grantTitle.replace('?', '\\?')));
+    assert.equal(view.doc.activeElement?.textContent, ADMIN_COPY.en.cancel, 'Cancel is the default focus');
+    assert.equal(calls.some(call => call.method === 'POST'), false);
+    await act(async () => ([...grantDialog.querySelectorAll('button')].find(button => button.textContent === ADMIN_COPY.en.cancel) as HTMLButtonElement).click());
+    assert.equal(calls.some(call => call.method === 'POST'), false, 'cancel sends nothing');
+    await act(async () => grant.click());
+    grantDialog = view.doc.querySelector('dialog[open]')!;
+    const confirmGrant = [...grantDialog.querySelectorAll('button')].find(button => button.textContent === latest!.copy.makeAdmin) as HTMLButtonElement;
+    await act(async () => { confirmGrant.click(); confirmGrant.click(); });
     await view.settle();
-    assert.deepEqual(calls.find(call => call.method === 'POST'), { method: 'POST', url: '/api/admin/users/u3/admin', body: {} });
+    assert.deepEqual(calls.filter(call => call.method === 'POST'), [{ method: 'POST', url: '/api/admin/users/u3/admin', body: {} }], 'one request even on a double click');
     // Revoke: opening the dialog sends nothing; Cancel sends nothing; Confirm sends the DELETE.
     const revokeButton = () => [...view.doc.querySelectorAll('.v12-admin__roles .v12-card')[0].querySelectorAll('button')].find(button => button.textContent === latest!.copy.removeAdmin) as HTMLButtonElement;
     await act(async () => revokeButton().click());

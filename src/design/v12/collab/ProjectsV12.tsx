@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import type { ProjectsController, RecruitmentController, RequestsController } from '../../../components/collabController';
 import type { Language, MyProject, ProjectApplication, ProjectInvitation, ProjectRole, ProjectStatus, ProjectSummary, TaxonomyItem } from '../../../types';
-import { Alert, Badge, Button, Card, EmptyState, Input, PageHeader, ProgressBar, Select, Tabs, Textarea } from '../ui';
+import { Alert, Badge, Button, Card, ConfirmScope, EmptyState, Input, PageHeader, ProgressBar, Select, Tabs, Textarea, useConfirm } from '../ui';
 import { cx } from '../ui/utils';
 import { COLLAB_COPY, type CollabCopy } from './collabCopy';
 
@@ -40,7 +40,12 @@ export function localizeNotice(notice: string, copy: CollabCopy): string {
 
 /* ============================================================= projects */
 
-export function ProjectsV12({ controller: c }: { controller: ProjectsController }) {
+/** Destructive project, recruitment and request actions ask first (V12 confirmation, RU/KK/EN). */
+export function ProjectsV12({ controller }: { controller: ProjectsController }) {
+  return <ConfirmScope><ProjectsPage controller={controller} /></ConfirmScope>;
+}
+
+function ProjectsPage({ controller: c }: { controller: ProjectsController }) {
   const t = COLLAB_COPY[c.lang];
   if (!c.authenticated) {
     return (
@@ -177,6 +182,7 @@ function ProjectForm({ c, t, mode }: { c: ProjectsController; t: CollabCopy; mod
 
 function ProjectDetailView({ c, t }: { c: ProjectsController; t: CollabCopy }) {
   const project = c.selected!;
+  const confirm = useConfirm();
   if (c.editing && c.isOwner) return <ProjectForm c={c} t={t} mode="edit" />;
   const owned = c.isOwner ? project as MyProject : null;
   return (
@@ -200,7 +206,7 @@ function ProjectDetailView({ c, t }: { c: ProjectsController; t: CollabCopy }) {
       {owned && (
         <div className="v12-project-detail__actions">
           <Button variant="secondary" leadingIcon={<Pencil />} onClick={() => c.startEdit(owned)}>{c.copy.edit}</Button>
-          <Button variant="ghost" leadingIcon={<Archive />} disabled={c.saving || project.status === 'archived'} onClick={c.archive}>{c.copy.archive}</Button>
+          <Button variant="ghost" leadingIcon={<Archive />} disabled={c.saving || project.status === 'archived'} onClick={() => confirm({ title: t.confirm.archiveTitle, body: t.confirm.archiveBody(project.title), confirmLabel: t.confirm.archiveAction, dismissLabel: t.confirm.keep, closeLabel: t.confirm.close, icon: <Archive />, onConfirm: c.archive })}>{c.copy.archive}</Button>
         </div>
       )}
       {owned && project.status === 'archived' && <p className="v12-project-detail__archived">{t.archivedNote}</p>}
@@ -215,8 +221,13 @@ function ProjectDetailView({ c, t }: { c: ProjectsController; t: CollabCopy }) {
 
 /* ========================================================== recruitment */
 
-export function RecruitmentV12({ controller: c }: { controller: RecruitmentController }) {
+export function RecruitmentV12({ controller }: { controller: RecruitmentController }) {
+  return <ConfirmScope><RecruitmentPage controller={controller} /></ConfirmScope>;
+}
+
+function RecruitmentPage({ controller: c }: { controller: RecruitmentController }) {
   const t = COLLAB_COPY[c.lang];
+  const confirm = useConfirm();
   return (
     <section className="v12-recruit" aria-labelledby="v12-recruit-title" aria-busy={c.loading || undefined}>
       <header className="v12-recruit__head">
@@ -245,7 +256,7 @@ export function RecruitmentV12({ controller: c }: { controller: RecruitmentContr
                       <span className="v12-request__who">{personName(invitation.invitee)}</span>
                       <RequestBadge status={invitation.status} copy={c.copy} />
                       <span className="v12-request__actions">
-                        {invitation.status === 'pending' && <Button size="sm" variant="ghost" disabled={c.saving} onClick={() => c.cancelInvitation(invitation)}>{c.copy.cancel}</Button>}
+                        {invitation.status === 'pending' && <Button size="sm" variant="ghost" disabled={c.saving} onClick={() => confirm({ title: t.confirm.cancelInvitationTitle, body: t.confirm.cancelInvitationBody(personName(invitation.invitee)), confirmLabel: t.confirm.cancelInvitationAction, dismissLabel: t.confirm.keep, closeLabel: t.confirm.close, onConfirm: () => c.cancelInvitation(invitation) })}>{t.confirm.cancelInvitationAction}</Button>}
                         {invitation.status === 'accepted' && invitation.invitee && <Button size="sm" variant="secondary" leadingIcon={<MessageCircle />} disabled={c.saving} onClick={() => c.openConversation(invitation.invitee!.id)}>{c.copy.message}</Button>}
                       </span>
                     </li>
@@ -265,6 +276,7 @@ function RequestBadge({ status, copy, expired = false }: { status: keyof typeof 
 }
 
 function RoleCard({ c, t, role }: { c: RecruitmentController; t: CollabCopy; role: ProjectRole }) {
+  const confirm = useConfirm();
   const applications = c.applicationsForRole(role.id);
   const myApplication = c.owner ? undefined : applications[0];
   const titleId = `v12-role-${role.id}`;
@@ -295,7 +307,7 @@ function RoleCard({ c, t, role }: { c: RecruitmentController; t: CollabCopy; rol
           <div className="v12-role__owner">
             <div className="v12-role__buttons">
               <Button size="sm" variant="secondary" leadingIcon={<Pencil />} onClick={() => c.editRole(role)} aria-describedby={titleId}>{c.copy.edit}</Button>
-              <Button size="sm" variant="ghost" disabled={c.saving || role.status === 'closed'} onClick={() => c.closeRole(role)} aria-describedby={titleId}>{c.copy.close}</Button>
+              <Button size="sm" variant="ghost" disabled={c.saving || role.status === 'closed'} onClick={() => confirm({ title: t.confirm.closeRoleTitle, body: t.confirm.closeRoleBody(role.title), confirmLabel: t.confirm.closeRoleAction, dismissLabel: t.confirm.keep, closeLabel: t.confirm.close, onConfirm: () => c.closeRole(role) })} aria-describedby={titleId}>{c.copy.close}</Button>
             </div>
             {role.status === 'open' && (
               <fieldset className="v12-role__invite">
@@ -340,6 +352,8 @@ function RoleCard({ c, t, role }: { c: RecruitmentController; t: CollabCopy; rol
 }
 
 function ApplicationRow({ c, application }: { c: RecruitmentController; application: ProjectApplication }) {
+  const t = COLLAB_COPY[c.lang];
+  const confirm = useConfirm();
   return (
     <li className="v12-request v12-request--stack">
       <div className="v12-request__line">
@@ -351,7 +365,7 @@ function ApplicationRow({ c, application }: { c: RecruitmentController; applicat
         {application.status === 'pending' && (
           <>
             <Button size="sm" variant="primary" leadingIcon={<Check />} disabled={c.saving} onClick={() => c.acceptApplication(application)}>{c.copy.accept}</Button>
-            <Button size="sm" variant="secondary" leadingIcon={<X />} disabled={c.saving} onClick={() => c.rejectApplication(application)}>{c.copy.reject}</Button>
+            <Button size="sm" variant="secondary" leadingIcon={<X />} disabled={c.saving} onClick={() => confirm({ title: t.confirm.rejectApplicationTitle, body: t.confirm.rejectApplicationBody(personName(application.applicant)), confirmLabel: t.confirm.rejectApplicationAction, dismissLabel: t.confirm.keep, closeLabel: t.confirm.close, icon: <X />, onConfirm: () => c.rejectApplication(application) })}>{c.copy.reject}</Button>
           </>
         )}
         {application.status === 'accepted' && application.applicant && <Button size="sm" variant="secondary" leadingIcon={<MessageCircle />} disabled={c.saving} onClick={() => c.openConversation(application.applicant!.id)}>{c.copy.message}</Button>}
@@ -411,11 +425,17 @@ function RoleEditorV12({ c, t }: { c: RecruitmentController; t: CollabCopy }) {
 
 /* ============================================================= requests */
 
-export function RequestsV12({ controller: c }: { controller: RequestsController }) {
+export function RequestsV12({ controller }: { controller: RequestsController }) {
+  return <ConfirmScope><RequestsPage controller={controller} /></ConfirmScope>;
+}
+
+function RequestsPage({ controller: c }: { controller: RequestsController }) {
+  const t = COLLAB_COPY[c.lang];
   if (c.loading) return <div className="v12-collab__skeleton v12-collab__skeleton--rows" role="status" aria-label={c.copy.loading}><i /><i /><i /></div>;
   return (
     <section className="v12-my-requests" aria-labelledby="v12-requests-title">
       <h2 className="v12-visually-hidden" id="v12-requests-title">{c.copy.requests}</h2>
+      {c.notice && <Alert tone="success" live>{localizeNotice(c.notice, t)}</Alert>}
       {c.error && <Alert tone="danger" live>{c.error}</Alert>}
       <div className="v12-my-requests__grid">
         <Card className="v12-my-requests__group">
@@ -444,6 +464,9 @@ export function RequestsV12({ controller: c }: { controller: RequestsController 
 }
 
 function MyApplicationRow({ c, application }: { c: RequestsController; application: ProjectApplication }) {
+  const t = COLLAB_COPY[c.lang];
+  const confirm = useConfirm();
+  const busy = c.busyId === application.id;
   return (
     <li className="v12-request v12-request--stack">
       <div className="v12-request__line">
@@ -451,7 +474,7 @@ function MyApplicationRow({ c, application }: { c: RequestsController; applicati
         <RequestBadge status={application.status} copy={c.copy} />
       </div>
       <span className="v12-request__actions">
-        {application.status === 'pending' && <Button size="sm" variant="ghost" onClick={() => c.withdraw(application)}>{c.copy.withdraw}</Button>}
+        {application.status === 'pending' && <Button size="sm" variant="ghost" loading={busy} disabled={c.busyId !== null} onClick={() => confirm({ title: t.confirm.withdrawTitle, body: t.confirm.withdrawBody(application.role?.project?.title ?? '—'), confirmLabel: t.confirm.withdrawAction, dismissLabel: t.confirm.keep, closeLabel: t.confirm.close, onConfirm: () => c.withdraw(application) })}>{c.copy.withdraw}</Button>}
         {application.status === 'accepted' && application.role?.project && <Button size="sm" variant="secondary" leadingIcon={<MessageCircle />} onClick={() => c.openConversation(application.role!.project!.owner_id, application.project_id)}>{c.copy.messageOwner}</Button>}
       </span>
     </li>
@@ -462,6 +485,8 @@ function MyInvitationRow({ c, invitation }: { c: RequestsController; invitation:
   const t = COLLAB_COPY[c.lang];
   // Same rule as the legacy panel: a pending invitation past expires_at is shown as expired and cannot be accepted.
   const expired = invitation.status === 'pending' && Date.parse(invitation.expires_at) <= Date.now();
+  const confirm = useConfirm();
+  const busy = c.busyId === invitation.id;
   return (
     <li className="v12-request v12-request--stack">
       <div className="v12-request__line">
@@ -473,8 +498,8 @@ function MyInvitationRow({ c, invitation }: { c: RequestsController; invitation:
       <span className="v12-request__actions">
         {invitation.status === 'pending' && (
           <>
-            {!expired && <Button size="sm" variant="primary" leadingIcon={<Check />} onClick={() => c.acceptInvitation(invitation)}>{c.copy.accept}</Button>}
-            <Button size="sm" variant="secondary" leadingIcon={<X />} onClick={() => c.rejectInvitation(invitation)}>{c.copy.reject}</Button>
+            {!expired && <Button size="sm" variant="primary" leadingIcon={<Check />} loading={busy} disabled={c.busyId !== null} onClick={() => c.acceptInvitation(invitation)}>{c.copy.accept}</Button>}
+            <Button size="sm" variant="secondary" leadingIcon={<X />} disabled={c.busyId !== null} onClick={() => confirm({ title: t.confirm.declineTitle, body: t.confirm.declineBody(invitation.role?.project?.title ?? '—'), confirmLabel: t.confirm.declineAction, dismissLabel: t.confirm.keep, closeLabel: t.confirm.close, icon: <X />, onConfirm: () => c.rejectInvitation(invitation) })}>{c.copy.reject}</Button>
           </>
         )}
         {invitation.status === 'accepted' && invitation.inviter && <Button size="sm" variant="secondary" leadingIcon={<MessageCircle />} onClick={() => c.openConversation(invitation.inviter!.id, invitation.project_id)}>{c.copy.message}</Button>}

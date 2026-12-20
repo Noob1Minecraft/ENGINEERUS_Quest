@@ -8,6 +8,8 @@ import {
   listDirectMessages,
   markDirectConversationRead,
   sendDirectMessage,
+  blockDirectChatUser,
+  unblockDirectChatUser,
   type DirectChatEligibleContact,
   type DirectConversation,
   type DirectMessage,
@@ -16,6 +18,7 @@ import { directChatPollDelay } from '../directChat/pollingPolicy';
 import { Button, EmptyState, LoadingState } from './ui';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import type { ChatController } from './chatController';
+import { ApiError } from '../utils/api';
 
 const TEXT = {
   ru: {
@@ -89,7 +92,7 @@ export function DirectChatTab({ authenticated, currentUserId, lang, initialConve
   const closeRef = useRef<HTMLButtonElement>(null);
   const startDialogRef = useRef<HTMLElement>(null);
   const selectedRef = useRef(selectedId); selectedRef.current = selectedId;
-  useDialogFocus({ open: startOpen, onClose: () => setStartOpen(false), dialogRef: startDialogRef, initialFocusRef: closeRef });
+  useDialogFocus({ open: startOpen, onClose: () => setStartOpen(false), dialogRef: startDialogRef, initialFocusRef: closeRef, enabled: !renderV12 });
 
   const refreshConversations = useCallback(async () => {
     const result = await listDirectConversations();
@@ -175,8 +178,32 @@ export function DirectChatTab({ authenticated, currentUserId, lang, initialConve
       const { message } = await sendDirectMessage(selectedId, content);
       setMessages((current) => current.some(({ id }) => id === message.id) ? current : [...current, message]);
       setDraft(''); await refreshConversations();
-    } catch (requestError) { setError(errorText(requestError, lang)); }
+    } catch (requestError) {
+      if (requestError instanceof ApiError && requestError.code === 'direct_chat_blocked') {
+        setDeliveryBlocked((current) => new Set(current).add(selectedId));
+      }
+      setError(errorText(requestError, lang));
+    }
     finally { setSending(false); }
+  }
+
+  // Blocking (existing backend). One request at a time; the state reflects only confirmed results.
+  const [blockedIds, setBlockedIds] = useState<Set<string>>(() => new Set());
+  const [deliveryBlocked, setDeliveryBlocked] = useState<Set<string>>(() => new Set());
+  const [blockBusy, setBlockBusy] = useState(false);
+  const blockInFlight = useRef(false);
+  async function changeBlock(profileId: string, blocked: boolean) {
+    if (blockInFlight.current) return;
+    blockInFlight.current = true; setBlockBusy(true); setError('');
+    try {
+      if (blocked) await blockDirectChatUser(profileId); else await unblockDirectChatUser(profileId);
+      setBlockedIds((current) => { const next = new Set(current); if (blocked) next.add(profileId); else next.delete(profileId); return next; });
+      if (!blocked) {
+        const affected = conversations.filter((conversation) => conversation.other_user?.id === profileId).map(({ id }) => id);
+        setDeliveryBlocked((current) => { const next = new Set(current); for (const id of affected) next.delete(id); return next; });
+      }
+    } catch (requestError) { setError(errorText(requestError, lang)); }
+    finally { blockInFlight.current = false; setBlockBusy(false); }
   }
 
   if (renderV12) {
@@ -185,6 +212,11 @@ export function DirectChatTab({ authenticated, currentUserId, lang, initialConve
       conversations, selectedId, selected, select: setSelectedId, messages, draft, setDraft, submit: (event) => { void submit(event); },
       loading, sending, error, startOpen, openStart: () => { void openStartConversation(); }, closeStart: () => setStartOpen(false),
       startLoading, candidates, startConversation: (candidate) => { void startConversation(candidate); },
+      blockedByMe: Boolean(selected?.other_user && blockedIds.has(selected.other_user.id)),
+      deliveryBlocked: Boolean(selectedId && deliveryBlocked.has(selectedId)),
+      blockBusy,
+      block: () => { if (selected?.other_user) void changeBlock(selected.other_user.id, true); },
+      unblock: () => { if (selected?.other_user) void changeBlock(selected.other_user.id, false); },
     };
     return <>{renderV12(controller)}</>;
   }

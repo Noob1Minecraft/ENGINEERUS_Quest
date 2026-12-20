@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, MessageCircle, Plus, RefreshCw, Send, UsersRound } from 'lucide-react';
+import { ArrowLeft, Ban, MessageCircle, Plus, RefreshCw, Send, UsersRound } from 'lucide-react';
 import type { ChatController } from '../../../components/chatController';
 import type { DirectConversation, DirectMessage } from '../../../directChat/directChatApi';
 import type { Language } from '../../../types';
@@ -189,6 +189,8 @@ function Thread({ c, t, headingRef, onBack, view }: { c: ChatController; t: Chat
     if (node) node.scrollTop = node.scrollHeight;
   }, [c.selectedId, count, view]);
   const length = c.draft.length;
+  const [confirmBlock, setConfirmBlock] = useState(false);
+  const blocked = c.blockedByMe || c.deliveryBlocked;
   return (
     <>
       <header className="v12-chat__thread-head">
@@ -198,7 +200,25 @@ function Thread({ c, t, headingRef, onBack, view }: { c: ChatController; t: Chat
           <h2 id="v12-chat-thread-title" ref={headingRef} tabIndex={-1}>{name}</h2>
           <p>{c.copy.collaborator}</p>
         </div>
+        {c.selected?.other_user && !c.blockedByMe && (
+          <Button variant="ghost" size="sm" className="v12-chat__block" leadingIcon={<Ban />} loading={c.blockBusy} disabled={c.blockBusy} onClick={() => setConfirmBlock(true)}>{t.block}</Button>
+        )}
       </header>
+      {blocked && (
+        <Alert tone="warning" live className="v12-chat__blocked" action={c.selected?.other_user ? <Button size="sm" variant="secondary" loading={c.blockBusy} disabled={c.blockBusy} onClick={c.unblock}>{t.unblock}</Button> : undefined}>
+          {c.blockedByMe ? t.blockedByMe(name) : t.deliveryBlocked}
+        </Alert>
+      )}
+      <Dialog
+        className="v12-root v12-chat__block-dialog"
+        open={confirmBlock}
+        onClose={() => setConfirmBlock(false)}
+        title={t.blockTitle(name)}
+        description={t.blockBody(name)}
+        closeLabel={t.close}
+        size="sm"
+        footer={<><Button variant="secondary" data-autofocus onClick={() => setConfirmBlock(false)}>{t.keep}</Button><Button variant="danger" leadingIcon={<Ban />} onClick={() => { setConfirmBlock(false); if (!c.blockBusy) c.block(); }}>{t.blockConfirm}</Button></>}
+      />
       <div ref={transcript} className="v12-chat__transcript" role="log" aria-label={t.conversationWith(name)} aria-live="polite">
         {count === 0
           ? <p className="v12-chat__no-messages">{t.noMessages}</p>
@@ -234,11 +254,12 @@ function Thread({ c, t, headingRef, onBack, view }: { c: ChatController; t: Chat
           maxLength={MAX_MESSAGE_LENGTH}
           value={c.draft}
           onChange={event => c.setDraft(event.target.value)}
-          placeholder={c.copy.placeholder}
+          placeholder={blocked ? t.composerBlocked : c.copy.placeholder}
           aria-describedby="v12-chat-hint"
           autoComplete="off"
+          disabled={blocked}
         />
-        <Button type="submit" variant="primary" className="v12-chat__send" leadingIcon={<Send />} loading={c.sending} disabled={c.sending || !c.draft.trim()} aria-label={c.copy.send}>
+        <Button type="submit" variant="primary" className="v12-chat__send" leadingIcon={<Send />} loading={c.sending} disabled={blocked || c.sending || !c.draft.trim()} aria-label={c.copy.send}>
           <span className="v12-chat__send-label">{c.copy.send}</span>
         </Button>
         <p id="v12-chat-hint" className="v12-chat__hint">

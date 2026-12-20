@@ -81,10 +81,9 @@ export function SidebarV12({ activeTab, language, onSelectTab, showAdmin, authen
   useEffect(() => { setShowAdmin(Boolean(showAdmin)); }, [showAdmin, setShowAdmin]);
   return (
     <div className="v12-root v12-sidebar">
-      <button type="button" className="v12-sidebar__search" onClick={() => setCommandOpen(true)}>
+      <button type="button" className="v12-sidebar__search" onClick={() => setCommandOpen(true)} aria-keyshortcuts="Control+K Meta+K" title="Ctrl K">
         <Search aria-hidden="true" />
         <span>{copy.search}</span>
-        <Kbd>Ctrl K</Kbd>
       </button>
       <nav aria-label={copy.primaryNav}>
         {visibleGroups(authenticated, showAdmin).map(group => (

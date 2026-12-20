@@ -133,6 +133,9 @@
 .v12-sidebar__search:hover { color: var(--v12-text-secondary); border-color: var(--v12-text-tertiary); }
 .v12-sidebar__search svg { width: 15px; height: 15px; flex: none; }
 .v12-sidebar__search span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The label is the useful part in a 248 px column (RU/KK/EN fit); the shortcut is announced via
+   aria-keyshortcuts and shown as a tooltip instead of a badge. */
+.v12-sidebar__search > span { font-size: var(--v12-text-label); }
 .v12-sidebar .v12-nav-item__label { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .v12-sidebar .v12-nav-item { padding-block: 6px; }
 
@@ -209,6 +212,16 @@
   .v12-header__optional { display: none; }
   .v12-header__actions { gap: 0; }
   .v12-header__demo { order: -1; }
+}
+
+/* <= 379 px: the page name is the header's purpose. The language control keeps its code (RU/KK/EN)
+   without the globe icon and the bar tightens, so short titles such as "ИИ-Тьютор" are not cut off. */
+@media (max-width: 379px) {
+  .v12-header { gap: 2px; padding-right: var(--v12-space-1); }
+  .v12-header__brand { padding-left: var(--v12-space-2); }
+  .v12-header__lang svg { display: none; }
+  .v12-header__lang { min-width: var(--v12-target-min); padding-inline: var(--v12-space-1-5); }
+  .v12-header__page { font-size: var(--v12-text-label); }
 }
 
 @media (min-width: 1024px) {

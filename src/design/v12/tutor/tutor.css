@@ -66,7 +66,7 @@
 .v12-module__icon svg { width: 17px; height: 17px; }
 .v12-module__text { display: grid; min-width: 0; }
 .v12-module__label { overflow: hidden; font-weight: var(--v12-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
-.v12-module__description { overflow: hidden; color: var(--v12-text-tertiary); font-size: var(--v12-text-caption); line-height: var(--v12-leading-caption); text-overflow: ellipsis; white-space: nowrap; }
+.v12-module__description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--v12-text-tertiary); font-size: var(--v12-text-caption); line-height: var(--v12-leading-caption); text-overflow: ellipsis; white-space: normal; }
 .v12-module[aria-checked="true"] .v12-module__description { color: var(--v12-text-secondary); }
 .v12-module__check { position: absolute; top: 6px; right: 6px; width: 14px; height: 14px; color: var(--v12-accent-text); stroke-width: 3; }
 .v12-modules__note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--v12-space-1) var(--v12-space-3); color: var(--v12-text-secondary); font-size: var(--v12-text-label); line-height: var(--v12-leading-label); }
@@ -287,6 +287,19 @@
 @media (max-width: 1279px) {
   .v12-module__description { display: none; }
   .v12-module { min-height: 52px; }
+}
+
+/* 1024–1279 px (sidebar + Tutor): five cards share ~140 px each. Drop the module icon so every
+   name fits (the check mark still marks the selection), narrow the history column and move the
+   keyboard hint to assistive technology only (it stays referenced by aria-describedby). */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .v12-module { justify-content: center; padding: var(--v12-space-2); text-align: center; }
+  .v12-module__icon { display: none; }
+  .v12-module__label { overflow: visible; text-overflow: clip; }
+  .v12-tutor__workspace--history { grid-template-columns: 232px minmax(0, 1fr); }
+  .v12-composer { padding-inline: var(--v12-space-3); }
+  .v12-composer__hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .v12-composer__target { margin-right: auto; }
 }
 
 @media (max-width: 1023px) {
