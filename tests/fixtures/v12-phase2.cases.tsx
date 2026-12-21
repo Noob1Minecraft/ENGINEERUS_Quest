@@ -293,7 +293,7 @@ test('Tutor 1024-1279 px: module names get the room (icons hidden), history star
 
 test('narrow phones: header keeps the page name; dialog titles hyphenate instead of splitting letters', () => {
   const shell = read('src/design/v12/app/shell.css');
-  assert.match(shell, /@media \(max-width: 379px\) \{[\s\S]*?\.v12-header__lang svg \{ display: none; \}[\s\S]*?\.v12-header__page \{ font-size: var\(--v12-text-label\); \}/);
+  assert.match(shell, /@media \(max-width: 379px\) \{[\s\S]*?\.v12-header__lang svg \{ display: none; \}[\s\S]*?\.v12-header__page \{ font-size: var\(--v12-text-caption\); line-height: 1\.15; -webkit-line-clamp: 3; hyphens: auto; \}/);
   assert.match(read('src/design/v12/components.css'), /@media \(max-width: 379px\) \{\s*\.v12-dialog__title \{[^}]*hyphens: auto;/);
 });
 

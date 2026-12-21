@@ -11,11 +11,14 @@ import { cx } from './utils';
  *    altered or redrawn) and pairs it with the product name as live text.
  */
 const LOGO_SRC = '/brand/engineerus-logo-transparent.png';
+// Downscaled copies of the same official artwork (same square proportions, so the CSS crop is identical):
+// the browser picks the smallest sufficient file instead of always loading the 500 px PNG.
+const LOGO_SRCSET = '/brand/engineerus-logo-256.webp 256w, /brand/engineerus-logo-500.webp 500w';
 
 export function BrandLogo({ size = 56, className }: { size?: number; className?: string }) {
   return (
     <span className={cx('v12-brand-logo', className)} style={{ width: size, height: size }}>
-      <img src={LOGO_SRC} width={500} height={500} alt="Engineerus Quest" decoding="async" />
+      <img src={LOGO_SRC} srcSet={LOGO_SRCSET} sizes={`${Math.ceil(size * 1.28)}px`} width={500} height={500} alt="Engineerus Quest" decoding="async" />
     </span>
   );
 }
@@ -24,7 +27,7 @@ export function BrandMark({ showName = true, subtitle, size = 'md', className }:
   return (
     <span className={cx('v12-brand-mark', `v12-brand-mark--${size}`, className)}>
       <span className="v12-brand-mark__symbol">
-        <img src={LOGO_SRC} width={500} height={500} alt={showName ? '' : 'Engineerus Quest'} decoding="async" />
+        <img src={LOGO_SRC} srcSet={LOGO_SRCSET} sizes={size === 'sm' ? '104px' : '130px'} width={500} height={500} alt={showName ? '' : 'Engineerus Quest'} decoding="async" />
       </span>
       {showName && (
         <span className="v12-brand-mark__text">

@@ -6,7 +6,8 @@
 
 @font-face {
   font-family: "EQV12 Sans";
-  src: url("/fonts/eq-v11/noto-sans-regular.ttf") format("truetype");
+  /* Subset (Latin, Cyrillic incl. Kazakh, Greek, punctuation, arrows, math) WOFF first: ~105 KB vs 556 KB. */
+  src: url("/fonts/eq-v11/noto-sans-regular.woff") format("woff"), url("/fonts/eq-v11/noto-sans-regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -14,7 +15,8 @@
 
 @font-face {
   font-family: "EQV12 Sans";
-  src: url("/fonts/eq-v11/noto-sans-semibold.ttf") format("truetype");
+  /* Subset (Latin, Cyrillic incl. Kazakh, Greek, punctuation, arrows, math) WOFF first: ~105 KB vs 556 KB. */
+  src: url("/fonts/eq-v11/noto-sans-semibold.woff") format("woff"), url("/fonts/eq-v11/noto-sans-semibold.ttf") format("truetype");
   font-weight: 600;
   font-style: normal;
   font-display: swap;

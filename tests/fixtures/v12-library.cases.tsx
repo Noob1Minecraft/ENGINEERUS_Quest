@@ -112,7 +112,7 @@ test('documents: table semantics, statuses, Tutor action only for ready files, p
   assert.deepEqual(attach.map(button => button.hasAttribute('disabled')), [false, true, true]);
   assert.ok(attach[1].getAttribute('aria-describedby'), 'disabled action explains why');
   assert.match(rows[2].textContent ?? '', /no text layer/);
-  assert.match(d.querySelector('.v12-files__summary')?.textContent ?? '', /ready: 1 · processing: 1 · failed: 1/);
+  assert.match(d.querySelector('.v12-files__summary')?.textContent ?? '', /Ready: 1 · processing: 1 · failed: 1/);
   assert.ok([...d.querySelectorAll('.v12-files__processing button')].some(button => button.textContent === LIBRARY_COPY.en.refresh));
   assert.equal(d.querySelector('#v12-files-panel-images')?.hasAttribute('hidden'), true, 'images stay mounted but hidden');
   assert.ok(d.querySelector('#images-slot'));

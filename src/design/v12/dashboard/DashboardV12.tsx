@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Bot, Cpu, FileText, Flame, Layers, Lightbulb, ShieldCheck, Sparkles, Trophy, Zap } from 'lucide-react';
+import { ArrowRight, Bot, Cpu, FileText, Flag, Flame, Layers, Lightbulb, ShieldCheck, Sparkles, Trophy, Zap } from 'lucide-react';
 import type { DashboardChromeProps } from '../../../components/applicationChrome';
 import type { Language } from '../../../types';
 import { resumeChat, useDashboardHistory, type DashboardHistory, type SavedChat } from '../../v11/dashboard/dashboardData';
@@ -171,7 +171,8 @@ function QuestsSection({ c, model, lang, authenticated, onNavigate }: SectionPro
   let body: React.ReactNode;
   if (model.pending) body = <div className="v12-dash__quest-grid"><Skeleton height={140} radius="md" /><Skeleton height={140} radius="md" /></div>;
   else if (authenticated && model.progress.kind === 'account-error') body = <Alert tone="warning">{c.accountError}</Alert>;
-  else if (!quests.length && !catalog.length) body = <EmptyState compact headingLevel={3} title={c.questEmpty} />;
+  // Same presentation as the other dashboard empty states: a bordered surface with the section icon.
+  else if (!quests.length && !catalog.length) body = <Card padding="none" className="v12-dash__quest-empty"><EmptyState compact icon={<Flag />} headingLevel={3} title={c.questEmpty} /></Card>;
   else {
     body = (
       <div className="v12-dash__quest-grid">

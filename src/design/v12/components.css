@@ -73,6 +73,12 @@
 .v12-button--full { width: 100%; }
 
 .v12-button__label { overflow: hidden; text-overflow: ellipsis; }
+/* Narrow phones: a primary call to action (e.g. "Войти или создать аккаунт") wraps instead of being cut off. */
+@media (max-width: 379px) {
+  .v12-button--lg { height: auto; min-height: var(--v12-control-lg); padding-block: var(--v12-space-2); white-space: normal; text-align: center; }
+  .v12-button--md { height: auto; min-height: var(--v12-control-md); padding-block: var(--v12-space-1-5); white-space: normal; text-align: center; }
+  :is(.v12-button--lg, .v12-button--md) .v12-button__label { overflow: visible; text-overflow: clip; }
+}
 .v12-button__icon { display: inline-flex; flex: none; }
 .v12-button__icon svg { width: 16px; height: 16px; }
 .v12-button--lg .v12-button__icon svg { width: 18px; height: 18px; }

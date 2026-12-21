@@ -187,6 +187,9 @@
 .v12-footer .eq-footer { padding: var(--v12-space-5) var(--v12-space-4) calc(var(--v12-bottom-bar) + var(--v12-space-4)); border-top: var(--v12-border-width) solid var(--v12-border); background: var(--v12-surface); color: var(--v12-text-secondary); font-size: var(--v12-text-label); line-height: var(--v12-leading-label); }
 .v12-footer .eq-footer :is(div, p, button, span) { font-size: var(--v12-text-label); line-height: var(--v12-leading-label); }
 .v12-footer .eq-footer__inner { display: grid; gap: var(--v12-space-1); max-width: var(--v12-content-max); margin: 0 auto; }
+/* Credits (including the attribution line) use theme text colours: the inherited legacy grey was
+   2.9:1 on the dark surface. */
+.v12-footer .eq-footer__credits p { color: var(--v12-text-secondary); }
 .v12-footer .eq-footer__product, .v12-footer .eq-footer__credits p:first-child { color: var(--v12-text); font-weight: var(--v12-weight-strong); }
 .v12-footer .eq-footer__institutions { display: block; color: var(--v12-text-tertiary); }
 .v12-footer .eq-footer__credits { display: flex; flex-wrap: wrap; align-items: center; gap: var(--v12-space-1) var(--v12-space-4); }
@@ -212,6 +215,9 @@
   .v12-header__optional { display: none; }
   .v12-header__actions { gap: 0; }
   .v12-header__demo { order: -1; }
+  /* Long page names (e.g. "Документы и изображения", "Оқу және кітаптар") wrap to two lines instead of
+     being cut off; two 13 px lines fit the header height. */
+  .v12-header__page { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--v12-text-label); line-height: 1.2; white-space: normal; }
 }
 
 /* <= 379 px: the page name is the header's purpose. The language control keeps its code (RU/KK/EN)
@@ -221,7 +227,9 @@
   .v12-header__brand { padding-left: var(--v12-space-2); }
   .v12-header__lang svg { display: none; }
   .v12-header__lang { min-width: var(--v12-target-min); padding-inline: var(--v12-space-1-5); }
-  .v12-header__page { font-size: var(--v12-text-label); }
+  /* The longest names ("Документы и изображения", "Құжаттар мен суреттер") get three 12 px lines and
+     syllable hyphenation (html lang is kept in sync) so nothing is cut; three lines fit the header. */
+  .v12-header__page { font-size: var(--v12-text-caption); line-height: 1.15; -webkit-line-clamp: 3; hyphens: auto; }
 }
 
 @media (min-width: 1024px) {
