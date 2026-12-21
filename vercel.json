@@ -53,17 +53,9 @@
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "engineerus-quest-git-main-enginnerus.vercel.app" }],
-      "headers": [{
-        "key": "Content-Security-Policy",
-        "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: blob:; font-src 'self'; connect-src 'self' https://api.equest.kz https://gsudtcyoaknehfixaxha.supabase.co wss://gsudtcyoaknehfixaxha.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
-      }]
-    },
-    {
-      "source": "/(.*)",
       "has": [{
         "type": "host",
-        "value": { "re": "^engineerus-quest-git-.*-enginnerus\\.vercel\\.app$" }
+        "value": { "re": "^engineerus-quest-[a-z0-9-]+-enginnerus\\.vercel\\.app$" }
       }],
       "headers": [{
         "key": "Content-Security-Policy",

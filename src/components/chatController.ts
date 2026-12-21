@@ -36,8 +36,9 @@ export type ChatController = {
   startConversation: (candidate: ChatCandidate) => void;
   /**
    * Blocking uses the existing backend (POST/DELETE /api/direct-chat/blocks/:profileId); the server
-   * refuses messages in both directions while either side has blocked the other. There is no endpoint
-   * that lists blocks, so `blockedByMe` is known only for blocks made in this session, and
+   * refuses messages in both directions while either side has blocked the other. `blockedByMe` is
+   * restored on load from GET /api/direct-chat/blocks (the caller's own blocks only; blocks made by
+   * the other person are never listed) and updated after each confirmed block/unblock.
    * `deliveryBlocked` is set when the server refused a message with direct_chat_blocked (either side).
    */
   blockedByMe: boolean;

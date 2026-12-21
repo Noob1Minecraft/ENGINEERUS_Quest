@@ -9,6 +9,7 @@ import {
   markDirectConversationRead,
   sendDirectMessage,
   blockDirectChatUser,
+  listDirectChatBlocks,
   unblockDirectChatUser,
   type DirectChatEligibleContact,
   type DirectConversation,
@@ -192,9 +193,28 @@ export function DirectChatTab({ authenticated, currentUserId, lang, initialConve
   const [deliveryBlocked, setDeliveryBlocked] = useState<Set<string>>(() => new Set());
   const [blockBusy, setBlockBusy] = useState(false);
   const blockInFlight = useRef(false);
+  const blockRevision = useRef(0);
+
+  // Restore the user's own blocks when Messages loads or reloads (V12 shows block state). A failure
+  // leaves the list empty: the server still refuses blocked messages, and that refusal is shown as
+  // deliveryBlocked. A block/unblock confirmed while the list was loading wins over the older list.
+  // Boolean, not the render function itself: the prop is a new closure on every render.
+  const showsBlockState = Boolean(renderV12);
+  useEffect(() => {
+    if (!authenticated || !showsBlockState) { setBlockedIds(new Set()); return; }
+    let active = true; const revision = blockRevision.current;
+    listDirectChatBlocks()
+      .then(({ blocks }) => {
+        if (!active || revision !== blockRevision.current) return;
+        setBlockedIds(new Set((Array.isArray(blocks) ? blocks : []).map(({ profile_id }) => profile_id).filter((id) => typeof id === 'string')));
+      })
+      .catch(() => { /* keep the confirmed in-session state; server enforcement is unchanged */ });
+    return () => { active = false; };
+  }, [authenticated, showsBlockState, currentUserId]);
+
   async function changeBlock(profileId: string, blocked: boolean) {
     if (blockInFlight.current) return;
-    blockInFlight.current = true; setBlockBusy(true); setError('');
+    blockInFlight.current = true; blockRevision.current += 1; setBlockBusy(true); setError('');
     try {
       if (blocked) await blockDirectChatUser(profileId); else await unblockDirectChatUser(profileId);
       setBlockedIds((current) => { const next = new Set(current); if (blocked) next.add(profileId); else next.delete(profileId); return next; });

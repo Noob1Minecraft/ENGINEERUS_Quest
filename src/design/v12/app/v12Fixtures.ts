@@ -534,7 +534,9 @@ export function installChatFixture(language: 'ru' | 'kk' | 'en', mode: string) {
   const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } });
   const fail = () => json({ error: { code: 'demo_unavailable', message: 'Synthetic failure' } }, 500);
   const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-  const blockedByMe = new Set<string>();
+  const BLOCKS_KEY = 'engineerus.qa.blocks';
+  const blockedByMe = new Set<string>((() => { try { const v = JSON.parse(sessionStorage.getItem(BLOCKS_KEY) ?? '[]'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { return []; } })());
+  const saveBlocks = () => { try { sessionStorage.setItem(BLOCKS_KEY, JSON.stringify([...blockedByMe])); } catch { /* storage unavailable */ } };
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url, location.origin);
     const method = (init?.method ?? 'GET').toUpperCase();
@@ -566,8 +568,12 @@ export function installChatFixture(language: 'ru' | 'kk' | 'en', mode: string) {
     // Blocks mirror the server: idempotent 204s; while either side has blocked the other, sending
     // returns 403 direct_chat_blocked. The message "blocked" simulates the other person's block.
     const blockMatch = path.match(/^\/api\/direct-chat\/blocks\/([^/]+)$/);
-    if (blockMatch && method === 'POST') { blockedByMe.add(decodeURIComponent(blockMatch[1])); return new Response(null, { status: 204 }); }
-    if (blockMatch && method === 'DELETE') { blockedByMe.delete(decodeURIComponent(blockMatch[1])); return new Response(null, { status: 204 }); }
+    // Like the server, blocks survive a reload (kept in sessionStorage for the synthetic QA user).
+    if (path === '/api/direct-chat/blocks' && method === 'GET') {
+      return json({ blocks: [...blockedByMe].map(profile_id => ({ profile_id, created_at: '2026-12-21T09:00:00.000Z' })) });
+    }
+    if (blockMatch && method === 'POST') { blockedByMe.add(decodeURIComponent(blockMatch[1])); saveBlocks(); return new Response(null, { status: 204 }); }
+    if (blockMatch && method === 'DELETE') { blockedByMe.delete(decodeURIComponent(blockMatch[1])); saveBlocks(); return new Response(null, { status: 204 }); }
     let m = path.match(/^\/api\/direct-conversations\/([^/]+)\/messages$/);
     if (m && method === 'POST') {
       if (String(body.content).trim().toLowerCase() === 'fail') return fail();
