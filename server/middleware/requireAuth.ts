@@ -1,6 +1,5 @@
 import type { RequestHandler } from "express";
 import {
-  AnonymousAccessTokenError,
   AuthConfigurationError,
   InvalidAccessTokenError,
   type VerifySupabaseAccessToken,
@@ -30,15 +29,6 @@ export function createRequireAuth(verifyAccessToken: VerifySupabaseAccessToken):
       if (error instanceof AuthConfigurationError) {
         response.status(503).json({
           error: { code: "auth_unavailable", message: "Authentication service is unavailable." },
-        });
-        return;
-      }
-
-      // Anonymous Supabase sessions also carry role=authenticated. They are not registered
-      // accounts, so they never reach application features (registered users are unaffected).
-      if (error instanceof AnonymousAccessTokenError) {
-        response.status(403).json({
-          error: { code: "anonymous_not_allowed", message: "Sign in or create an account to continue." },
         });
         return;
       }

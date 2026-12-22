@@ -29,7 +29,6 @@ import {
   searchProfiles,
   type ProfileUpdateInput,
 } from '../profile/profileApi';
-import type { ProfileController } from './profileController';
 
 type ProfileTabProps = {
   account: CanonicalUser | null;
@@ -39,11 +38,9 @@ type ProfileTabProps = {
   onRequireAuth: () => void;
   onAccountChange: (account: CanonicalUser) => void;
   onSignOut: () => Promise<void>;
-  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
-  renderV12?: (controller: ProfileController) => React.ReactNode;
 };
 
-export type ProfileFormState = {
+type ProfileFormState = {
   username: string;
   display_name: string;
   avatar_url: string;
@@ -114,9 +111,6 @@ const COPY: Record<Language, Copy> = {
     signOut: 'Sign out', signingOut: 'Signing out…', signOutError: 'Sign out failed. Please try again.',
   },
 };
-
-export type ProfileCopy = Copy;
-export type ProfileLabels = typeof PROFILE_COPY['ru'];
 
 const LANGUAGE_OPTIONS = [
   { code: 'ru', label: 'Русский' },
@@ -267,7 +261,6 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onRequireAuth,
   onAccountChange,
   onSignOut,
-  renderV12,
 }) => {
   const copy = COPY[lang];
   const labels = PROFILE_COPY[lang];
@@ -323,6 +316,31 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     window.addEventListener('beforeunload', preventAccidentalExit);
     return () => window.removeEventListener('beforeunload', preventAccidentalExit);
   }, [dirty, editing]);
+
+  if (!authenticated) {
+    return (
+      <section className="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xs">
+        <LockKeyhole className="mx-auto h-10 w-10 text-blue-600" />
+        <h2 className="mt-4 text-xl font-black">{copy.title}</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">{copy.subtitle}</p>
+        <button type="button" onClick={onRequireAuth} className="mt-5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white">
+          {lang === 'ru' ? 'Войти' : lang === 'kk' ? 'Кіру' : 'Sign in'}
+        </button>
+      </section>
+    );
+  }
+
+  if (loading) {
+    return <div className="flex min-h-64 items-center justify-center"><LoaderCircle className="h-7 w-7 animate-spin text-blue-600" /></div>;
+  }
+
+  if (!account || !profile || !settings) {
+    return (
+      <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center text-sm font-semibold text-red-700">
+        {lang === 'ru' ? 'Не удалось загрузить профиль. Обновите страницу и попробуйте снова.' : lang === 'kk' ? 'Профиль жүктелмеді. Бетті жаңартып, қайталап көріңіз.' : 'The profile could not be loaded. Refresh the page and try again.'}
+      </div>
+    );
+  }
 
   const saveProfile = async () => {
     if (usernameError || portfolioError || avatarError) return;
@@ -386,51 +404,6 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     signOutPending.current = false;
     setSigningOut(false);
   };
-
-  if (renderV12) {
-    const controller: ProfileController = {
-      lang, copy, labels, authenticated, loading, requireAuth: onRequireAuth, account,
-      mode, setMode, editing,
-      toggleEditing: () => {
-        if (editing && profile) setForm(profileToForm(profile));
-        setEditing((value) => !value);
-        setError('');
-      },
-      startEditing: () => setEditing(true),
-      taxonomies, taxonomyError, saving, notice, error, publicError, form, setForm, dirty, completionSteps,
-      usernameError, portfolioError, avatarError,
-      saveProfile: () => { void saveProfile(); }, saveSettings: (update) => { void saveSettings(update); },
-      languageOptions: LANGUAGE_OPTIONS, filters, setFilters, runSearch: (cursor) => { void runSearch(cursor); },
-      searching, searchResults, nextCursor, selectedPublic, closePublic: () => setSelectedPublic(null),
-      openPublicProfile: (id) => { void openPublicProfile(id); }, signingOut, signOut: () => { void handleSignOut(); },
-    };
-    return <>{renderV12(controller)}</>;
-  }
-
-  if (!authenticated) {
-    return (
-      <section className="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xs">
-        <LockKeyhole className="mx-auto h-10 w-10 text-blue-600" />
-        <h2 className="mt-4 text-xl font-black">{copy.title}</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">{copy.subtitle}</p>
-        <button type="button" onClick={onRequireAuth} className="mt-5 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white">
-          {lang === 'ru' ? 'Войти' : lang === 'kk' ? 'Кіру' : 'Sign in'}
-        </button>
-      </section>
-    );
-  }
-
-  if (loading) {
-    return <div className="flex min-h-64 items-center justify-center"><LoaderCircle className="h-7 w-7 animate-spin text-blue-600" /></div>;
-  }
-
-  if (!account || !profile || !settings) {
-    return (
-      <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center text-sm font-semibold text-red-700">
-        {lang === 'ru' ? 'Не удалось загрузить профиль. Обновите страницу и попробуйте снова.' : lang === 'kk' ? 'Профиль жүктелмеді. Бетті жаңартып, қайталап көріңіз.' : 'The profile could not be loaded. Refresh the page and try again.'}
-      </div>
-    );
-  }
 
   return (
     <section className="space-y-5 animate-fade-in">

@@ -2,24 +2,20 @@ import React, { useRef, useState } from 'react';
 import { Language } from '../types';
 import { TRANSLATIONS } from '../data';
 import { User, Lock, Mail, ArrowRight, X, LogOut } from 'lucide-react';
-import { authErrorMessage, useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/AuthContext';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { BrandLogo } from './BrandLogo';
-import type { AuthController } from './authController';
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   lang: Language;
-  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
-  renderV12?: (controller: AuthController) => React.ReactNode;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   onClose,
   lang,
-  renderV12,
 }) => {
   const t = TRANSLATIONS[lang];
   const auth = useAuth();
@@ -32,7 +28,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [submitting, setSubmitting] = useState<boolean>(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
-  useDialogFocus({ open: isOpen, onClose, dialogRef, initialFocusRef: emailInputRef, enabled: !renderV12 });
+  useDialogFocus({ open: isOpen, onClose, dialogRef, initialFocusRef: emailInputRef });
+
+  // Keep every hook above this conditional return so opening and closing the
+  // modal cannot change React's hook order.
+  if (!isOpen) return null;
+
+  const genericAuthError = lang === 'kk'
+    ? 'Авторландыру сәтсіз аяқталды. Деректерді тексеріп, қайталап көріңіз.'
+    : lang === 'en'
+      ? 'Authentication failed. Check your details and try again.'
+      : 'Ошибка авторизации. Проверьте данные и повторите попытку.';
+  const closeAccountLabel = lang === 'kk' ? 'Аккаунт терезесін жабу' : lang === 'en' ? 'Close account' : 'Закрыть окно аккаунта';
+  const closeAuthLabel = lang === 'kk' ? 'Кіру терезесін жабу' : lang === 'en' ? 'Close authentication' : 'Закрыть окно входа';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,8 +63,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         await auth.signInWithPassword(email, password);
       }
       onClose();
-    } catch (error) {
-      setErrorMsg(authErrorMessage(error, lang, isRegister ? 'sign-up' : 'sign-in'));
+    } catch {
+      setErrorMsg(genericAuthError);
     } finally {
       setSubmitting(false);
     }
@@ -68,8 +76,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setSubmitting(true);
     try {
       await auth.signInWithGoogle();
-    } catch (error) {
-      setErrorMsg(authErrorMessage(error, lang, 'oauth'));
+    } catch {
+      setErrorMsg(genericAuthError);
       setSubmitting(false);
     }
   };
@@ -80,33 +88,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       await auth.signOut();
       onClose();
-    } catch (error) {
-      setErrorMsg(authErrorMessage(error, lang, 'sign-out'));
+    } catch {
+      setErrorMsg(genericAuthError);
     } finally {
       setSubmitting(false);
     }
   };
-
-  if (renderV12) {
-    const controller: AuthController = {
-      lang, open: isOpen, close: onClose, configured: auth.configured,
-      user: auth.user ? { email: auth.user.email ?? null } : null,
-      isRegister, setIsRegister, email, setEmail, password, setPassword, username, setUsername,
-      errorMsg, infoMsg, submitting,
-      submit: (event) => { void handleSubmit(event); },
-      signInWithGoogle: () => { void handleGoogleSignIn(); },
-      signOut: () => { void handleLogout(); },
-      loginLabel: t.loginBtn, registerLabel: t.registerBtn,
-    };
-    return <>{renderV12(controller)}</>;
-  }
-
-  // Keep every hook above this conditional return so opening and closing the
-  // modal cannot change React's hook order.
-  if (!isOpen) return null;
-
-  const closeAccountLabel = lang === 'kk' ? 'Аккаунт терезесін жабу' : lang === 'en' ? 'Close account' : 'Закрыть окно аккаунта';
-  const closeAuthLabel = lang === 'kk' ? 'Кіру терезесін жабу' : lang === 'en' ? 'Close authentication' : 'Закрыть окно входа';
 
   if (auth.user) {
     return (
