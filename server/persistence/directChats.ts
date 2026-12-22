@@ -93,7 +93,23 @@ export type DirectChatRepository = {
   markRead(accessToken: string, conversationId: string): Promise<{ read_at: string }>;
   block(accessToken: string, profileId: string): Promise<void>;
   unblock(accessToken: string, profileId: string): Promise<void>;
+  listBlocks(accessToken: string, userId: string): Promise<DirectChatBlock[]>;
 };
+
+/** One of the caller's own blocks. Never includes who blocked the caller. */
+export type DirectChatBlock = { profile_id: string; created_at: string };
+export const MAX_LISTED_BLOCKS = 500;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/** Keeps only well-formed rows the caller made (defence in depth on top of RLS). */
+export function ownBlocksFromRows(rows: unknown, userId: string): DirectChatBlock[] {
+  if (!Array.isArray(rows)) return [];
+  return (rows as Array<{ blocker_id?: unknown; blocked_id?: unknown; created_at?: unknown }>)
+    .filter((row) => row?.blocker_id === userId && typeof row.blocked_id === "string" && UUID_PATTERN.test(row.blocked_id)
+      && typeof row.created_at === "string")
+    .slice(0, MAX_LISTED_BLOCKS)
+    .map((row) => ({ profile_id: row.blocked_id as string, created_at: row.created_at as string }));
+}
 
 export function createDirectChatRepository(env: ServerEnv): DirectChatRepository {
   const admin = createSupabaseAdminClient(env);
@@ -200,6 +216,20 @@ export function createDirectChatRepository(env: ServerEnv): DirectChatRepository
       const { error } = await createSupabaseUserClient(env, accessToken)
         .rpc("unblock_direct_chat_user", { p_blocked_profile_id: profileId });
       if (error) failure(error);
+    },
+
+    // Read-only, with the caller's own token: RLS policy user_blocks_owner_select (blocker_id =
+    // auth.uid()) and the column grant (blocker_id, blocked_id, created_at) already limit this to the
+    // caller's own blocks. The blocker filter is repeated here as defence in depth.
+    async listBlocks(accessToken, userId) {
+      const { data, error } = await createSupabaseUserClient(env, accessToken)
+        .from("user_blocks")
+        .select("blocker_id, blocked_id, created_at")
+        .eq("blocker_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(MAX_LISTED_BLOCKS);
+      if (error) failure(error);
+      return ownBlocksFromRows(data, userId);
     },
   };
 }

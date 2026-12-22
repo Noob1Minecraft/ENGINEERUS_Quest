@@ -186,7 +186,12 @@ select is(
   'malformed avatar metadata is ignored'
 );
 select is(
-  (select count(*)::integer from public.user_progress),
+  -- Scoped to this file's fixture users so pre-existing local users cannot change the result.
+  (select count(*)::integer from public.user_progress where user_id in (
+    '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002',
+    '00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000004',
+    '00000000-0000-4000-8000-000000000005'
+  )),
   5,
   'profile bootstrap creates progress for every auth user'
 );

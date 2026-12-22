@@ -1,4 +1,67 @@
 @import "tailwindcss";
+/* Keep the isolated P0 catalog out of Tailwind's production utility scan. */
+@source not "./design/v11";
+@source not "../p0-preview.html";
+@source not "../p1-preview.html";
+@source not "../tests/v11-shell.test.ts";
+@source not "../tests/dashboard-v11.test.ts";
+@source not "../tests/dashboard-v11-polish.test.ts";
+@source not "../docs/design/v11-dashboard-polish.md";
+@source not "../docs/design/v11-dashboard.md";
+@source not "../docs/design/v11-p1.md";
+@source not "../tests/design-foundation-v11.test.ts";
+@source not "../docs/design/v11-foundation.md";
+/* V12 design system and its DEV-only showcase stay out of the production scan too. */
+@source not "./design/v12";
+@source not "../v12-preview.html";
+@source not "../tests/design-system-v12.test.ts";
+@source not "../tests/fixtures/design-system-v12.cases.tsx";
+@source not "../docs/design/v12-phase1.md";
+@source not "../docs/design/v12-phase2.md";
+@source not "../docs/design/v12-route-map.md";
+@source not "../v12-app-preview.html";
+@source not "../tests/v12-shell.test.ts";
+@source not "../tests/fixtures/v12-shell.cases.tsx";
+@source not "../tests/v12-pages.test.ts";
+@source not "../tests/fixtures/v12-pages.cases.tsx";
+@source not "../docs/design/v12-phase3.md";
+@source not "../tests/v12-tutor.test.ts";
+@source not "../tests/fixtures/v12-tutor.cases.tsx";
+@source not "../docs/design/v12-tutor-inventory.md";
+@source not "../docs/design/v12-phase4a.md";
+@source not "../docs/design/v12-phase4b.md";
+@source not "../docs/design/v12-phase4c.md";
+@source not "../docs/design/v12-library-inventory.md";
+@source not "../docs/design/v12-phase5.md";
+@source not "../docs/design/v12-collab-inventory.md";
+@source not "../docs/design/v12-phase6.md";
+@source not "../tests/v12-collab.test.ts";
+@source not "../tests/fixtures/v12-collab.cases.tsx";
+@source not "./components/collabController.ts";
+@source not "./components/chatController.ts";
+@source not "./components/profileController.ts";
+@source not "./components/authController.ts";
+@source not "./components/adminController.ts";
+@source not "../docs/design/v12-admin-inventory.md";
+@source not "../docs/design/v12-phase10.md";
+@source not "../tests/v12-admin.test.ts";
+@source not "../tests/fixtures/v12-admin.cases.tsx";
+@source not "../docs/design/v12-auth-inventory.md";
+@source not "../docs/design/v12-phase9.md";
+@source not "../tests/v12-auth.test.ts";
+@source not "../tests/fixtures/v12-auth.cases.tsx";
+@source not "../docs/design/v12-profile-inventory.md";
+@source not "../docs/design/v12-phase8.md";
+@source not "../tests/v12-profile.test.ts";
+@source not "../tests/fixtures/v12-profile.cases.tsx";
+@source not "../docs/design/v12-messages-inventory.md";
+@source not "../docs/design/v12-phase7.md";
+@source not "../tests/v12-messages.test.ts";
+@source not "../tests/fixtures/v12-messages.cases.tsx";
+@source not "../tests/v12-library.test.ts";
+@source not "../tests/fixtures/v12-library.cases.tsx";
+@source not "./components/libraryController.ts";
+@source not "./components/tutorController.ts";
 
 :root {
   color-scheme: light;
@@ -1167,6 +1230,10 @@ button.eq-home-link:hover { background: var(--color-surface-subtle); }
 .eq-leaderboard__position span { color: var(--color-text-muted); font-size: 0.62rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; }
 .eq-leaderboard__position strong { color: var(--color-primary); font-size: 1.8rem; line-height: 1.1; }
 .eq-leaderboard__position small { color: var(--color-text-muted); font-size: 0.65rem; }
+.eq-leaderboard__position strong.is-unranked { font-size: 1rem; line-height: 1.3; }
+.eq-leaderboard__demo-notice { display: flex; align-items: flex-start; gap: 0.5rem; margin-top: 0.5rem; padding: 0.6rem 0.75rem; border: 1px solid #f2c46d; border-radius: var(--radius-sm); background: #fff8e6; color: #7a4b00; font-weight: 700; }
+.eq-leaderboard__demo-notice svg { flex: none; width: 1rem; height: 1rem; margin-top: 0.1rem; }
+.eq-leaderboard-row__identity > div span.eq-leaderboard-row__demo-badge { color: #7a4b00; }
 .eq-leaderboard__list { display: grid; border-top: 1px solid var(--color-border); }
 .eq-leaderboard-row { display: grid; min-width: 0; align-items: center; gap: 0.85rem; padding: 0.9rem 0.25rem; border-bottom: 1px solid var(--color-border); grid-template-columns: 2.25rem minmax(0, 1fr) auto; }
 .eq-leaderboard-row.is-leading { border-left: 2px solid var(--color-reward); padding-left: 0.75rem; }
@@ -2192,6 +2259,37 @@ button.eq-home-link:hover { background: var(--color-surface-subtle); }
   .eq-home-link { padding-block: 0.7rem; }
   .eq-ai-workspace:not(.fixed) { gap: 0.45rem; }
   .eq-ai-chat-column { gap: 0.45rem; }
+  /* Bound the chat to Safari's available viewport; only its transcript scrolls. */
+  .eq-app__main--workspace {
+    position: fixed;
+    top: calc(4rem + env(safe-area-inset-top));
+    right: 0;
+    left: 0;
+    height: calc(100vh - 4rem - 4.85rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    height: calc(100dvh - 4rem - 4.85rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    min-height: 0;
+  }
+  .eq-ai-workspace .eq-ai-chat-column,
+  .eq-ai-refined .eq-ai-chat-frame {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .eq-ai-refined .eq-ai-transcript {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .eq-ai-refined .eq-ai-conversation-bar,
+  .eq-ai-refined .eq-ai-composer { flex: 0 0 auto; min-width: 0; }
+  .eq-ai-refined .eq-ai-message,
+  .eq-ai-refined .eq-ai-message__content { min-width: 0; overflow-wrap: anywhere; }
+  .eq-ai-refined .eq-ai-message pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   .eq-ai-refined .eq-ai-transcript { padding: 0.65rem; scroll-padding-bottom: 5rem; }
   .eq-ai-refined .eq-ai-message { max-width: 94%; padding: 0.65rem; line-height: 1.55; }
   .eq-ai-refined .eq-ai-composer { padding: 0.5rem; }

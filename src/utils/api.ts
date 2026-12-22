@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabase";
+import { deploymentConfigError } from "../config/deploymentGuard";
 
 const API_URL = normalizeApiBase(import.meta.env?.VITE_API_URL || "");
 
@@ -88,7 +89,9 @@ export function createApiFetch(dependencies: ApiFetchDependencies) {
 
 export const apiFetch = createApiFetch({
   apiUrl: API_URL,
-  fetchImpl: (input, init) => fetch(input, init),
+  fetchImpl: (input, init) => deploymentConfigError
+    ? Promise.reject(new ApiError(0, "deployment_misconfigured", "This deployment is not configured for this host."))
+    : fetch(input, init),
   async getAccessToken() {
     if (!supabase) return null;
     if (currentAccessToken) return currentAccessToken;

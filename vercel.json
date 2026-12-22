@@ -24,7 +24,7 @@
       "has": [{ "type": "host", "value": "equest.kz" }],
       "headers": [{
         "key": "Content-Security-Policy",
-        "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; font-src 'self'; connect-src 'self' https://api.equest.kz https://gsudtcyoaknehfixaxha.supabase.co wss://gsudtcyoaknehfixaxha.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+        "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: blob:; font-src 'self'; connect-src 'self' https://api.equest.kz https://gsudtcyoaknehfixaxha.supabase.co wss://gsudtcyoaknehfixaxha.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
       }]
     },
     {
@@ -32,7 +32,7 @@
       "has": [{ "type": "host", "value": "www.equest.kz" }],
       "headers": [{
         "key": "Content-Security-Policy",
-        "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; font-src 'self'; connect-src 'self' https://api.equest.kz https://gsudtcyoaknehfixaxha.supabase.co wss://gsudtcyoaknehfixaxha.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+        "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: blob:; font-src 'self'; connect-src 'self' https://api.equest.kz https://gsudtcyoaknehfixaxha.supabase.co wss://gsudtcyoaknehfixaxha.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
       }]
     },
     {
@@ -40,7 +40,7 @@
       "has": [{ "type": "host", "value": "engineerus-quest.vercel.app" }],
       "headers": [{
         "key": "Content-Security-Policy",
-        "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; font-src 'self'; connect-src 'self' https://api.equest.kz https://gsudtcyoaknehfixaxha.supabase.co wss://gsudtcyoaknehfixaxha.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+        "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: blob:; font-src 'self'; connect-src 'self' https://api.equest.kz https://gsudtcyoaknehfixaxha.supabase.co wss://gsudtcyoaknehfixaxha.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
       }]
     },
     {
@@ -48,26 +48,18 @@
       "has": [{ "type": "host", "value": "engineerus-quest-enginnerus.vercel.app" }],
       "headers": [{
         "key": "Content-Security-Policy",
-        "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; font-src 'self'; connect-src 'self' https://api.equest.kz https://gsudtcyoaknehfixaxha.supabase.co wss://gsudtcyoaknehfixaxha.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
-      }]
-    },
-    {
-      "source": "/(.*)",
-      "has": [{ "type": "host", "value": "engineerus-quest-git-main-enginnerus.vercel.app" }],
-      "headers": [{
-        "key": "Content-Security-Policy",
-        "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; font-src 'self'; connect-src 'self' https://api.equest.kz https://gsudtcyoaknehfixaxha.supabase.co wss://gsudtcyoaknehfixaxha.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+        "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: blob:; font-src 'self'; connect-src 'self' https://api.equest.kz https://gsudtcyoaknehfixaxha.supabase.co wss://gsudtcyoaknehfixaxha.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
       }]
     },
     {
       "source": "/(.*)",
       "has": [{
         "type": "host",
-        "value": { "re": "^engineerus-quest-git-.*-enginnerus\\.vercel\\.app$" }
+        "value": { "re": "^engineerus-quest-[a-z0-9-]+-enginnerus\\.vercel\\.app$" }
       }],
       "headers": [{
         "key": "Content-Security-Policy",
-        "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; font-src 'self'; connect-src 'self' https://engineerus-quest-supabase.onrender.com https://avalndchkvkoqxsnrvxm.supabase.co wss://avalndchkvkoqxsnrvxm.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+        "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: blob:; font-src 'self'; connect-src 'self' https://engineerus-quest-supabase.onrender.com https://avalndchkvkoqxsnrvxm.supabase.co wss://avalndchkvkoqxsnrvxm.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
       }]
     }
   ]

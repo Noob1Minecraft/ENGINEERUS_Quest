@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { verifySystemIntegrity } from '../utils/integrity';
 import ReactMarkdown from 'react-markdown';
 import { UserProfile, Language, SavedNote, ChatMessage, ChatSession } from '../types';
 import { TRANSLATIONS } from '../data';
-import { verifySystemIntegrity } from '../utils/integrity';
 import { apiFetch } from '../utils/api';
 import { clearSavedAiNotes, loadSavedAiNotes, storeSavedAiNotes } from '../utils/savedAiNotes';
 import { activeChatStorageKey, buildConversationTitle, clearChatDraft, isUntitledConversation, loadChatDraft, storeChatDraft } from '../ai/chatWorkspace';
@@ -18,6 +18,7 @@ import {
 import { AiAttachmentPicker } from './AiAttachmentPicker';
 import { Button } from './ui';
 import { useDialogFocus } from '../hooks/useDialogFocus';
+import type { TutorController } from './tutorController';
 import {
   DraftingCompass,
   GraduationCap,
@@ -63,6 +64,8 @@ interface AIAssistantTabProps {
   imageContext?: Array<{ id: string; name: string }>;
   onClearImageContext?: () => void;
   onSelectImageContext?: (images: Array<{ id: string; name: string }>) => void;
+  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
+  renderV12?: (controller: TutorController) => React.ReactNode;
 }
 
 const PRESET_QUESTIONS: Record<string, Record<Language, string[]>> = {
@@ -176,6 +179,7 @@ export const AIAssistantTab: React.FC<AIAssistantTabProps> = ({
   imageContext = [],
   onClearImageContext,
   onSelectImageContext,
+  renderV12,
 }) => {
   const t = TRANSLATIONS[lang];
   const [activeSubView, setActiveSubView] = useState<'chat' | 'saved'>('chat');
@@ -227,6 +231,7 @@ export const AIAssistantTab: React.FC<AIAssistantTabProps> = ({
   const [savedFilterModule, setSavedFilterModule] = useState<string>('all');
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const transcriptRef = useRef<HTMLDivElement>(null);
   const promptHydrationRef = useRef<string>('');
   const skipDraftPersistRef = useRef(false);
 
@@ -440,7 +445,15 @@ export const AIAssistantTab: React.FC<AIAssistantTabProps> = ({
   // Auto scroll bottom when new message arrives
   useEffect(() => {
     if (activeSubView === 'chat') {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      if (window.matchMedia('(max-width: 47.999rem)').matches) {
+        const transcript = transcriptRef.current;
+        transcript?.scrollTo({
+          top: transcript.scrollHeight,
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        });
+      } else {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }
     }
   }, [messages, loading, activeSubView]);
 
@@ -821,15 +834,21 @@ export const AIAssistantTab: React.FC<AIAssistantTabProps> = ({
     });
   };
 
-  const handleClearSavedNotes = () => {
-    const message = lang === 'kk'
-      ? 'Барлық сақталған шешімдерді осы құрылғыдан жою керек пе?'
-      : lang === 'en'
-        ? 'Clear all saved solutions from this device?'
-        : 'Удалить все сохранённые решения с этого устройства?';
-    if (!window.confirm(message)) return;
+  const clearSavedNotesPrompt = lang === 'kk'
+    ? 'Барлық сақталған шешімдерді осы құрылғыдан жою керек пе?'
+    : lang === 'en'
+      ? 'Clear all saved solutions from this device?'
+      : 'Удалить все сохранённые решения с этого устройства?';
+
+  // Runs only after the user has confirmed (legacy: window.confirm; V12: a confirmation dialog).
+  const clearSavedNotesConfirmed = () => {
     clearSavedAiNotes(localStorage, authenticatedUserId);
     setSavedNotes([]);
+  };
+
+  const handleClearSavedNotes = () => {
+    if (!window.confirm(clearSavedNotesPrompt)) return;
+    clearSavedNotesConfirmed();
   };
 
   const handleCopyText = (text: string, id: string) => {
@@ -887,6 +906,7 @@ export const AIAssistantTab: React.FC<AIAssistantTabProps> = ({
     dialogRef: managementDialogRef,
     initialFocusRef: managementInitialFocusRef,
     returnFocusRef: dialogReturnFocusRef,
+    enabled: !renderV12,
   });
 
   const sessionActions = (session: ChatSession, selected: boolean, inverted = false) => (
@@ -913,6 +933,46 @@ export const AIAssistantTab: React.FC<AIAssistantTabProps> = ({
       )}
     </div>
   );
+
+  if (renderV12) {
+    // Same state owner, same handlers; only the presentation differs. All hooks above have run.
+    const controller: TutorController = {
+      lang, user, authenticatedUserId,
+      modules: Object.keys(MODULE_CONFIG),
+      moduleInfo: (id) => ({ label: MODULE_CONFIG[id]?.label ?? id, description: MODULE_CONFIG[id]?.description[lang] ?? '' }),
+      selectedModule, selectModule: setSelectedModule,
+      presets: PRESET_QUESTIONS[selectedModule]?.[lang] || PRESET_QUESTIONS[selectedModule]?.ru || [],
+      activeSubView, setActiveSubView, isFullscreen, setIsFullscreen,
+      sessions, activeSession, activeSessionId, selectSession, createChat: handleCreateNewChat,
+      hasOlderSessions: Boolean(sessionCursor), loadingOlderSessions, loadOlderSessions,
+      messages,
+      hasOlderMessages: Boolean(activeSessionId && messageCursors[activeSessionId]),
+      loadingMessages: Boolean(activeSessionId && loadingMessageSessions.has(activeSessionId)),
+      loadOlderMessages, translateMsgText, translateSessionTitle,
+      loading, persistenceError, canRetry: Boolean(failedSubmission),
+      retry: () => { if (failedSubmission) void handleSendPrompt(undefined, failedSubmission); },
+      promptText, setPromptText, send: (text) => { void handleSendPrompt(text); },
+      copiedId, copyText: handleCopyText,
+      isSaved: (msg) => savedNotes.some((n) => n.response === msg.text || (msg.queryForAi && n.query === msg.queryForAi)),
+      toggleSave: (msg) => handleSaveResponse(
+        msg.queryForAi || (lang === 'kk' ? 'Инженерлік сұраныс' : lang === 'en' ? 'Engineering Request' : 'Инженерный запрос'),
+        translateMsgText(msg.text, msg.id),
+        msg.module,
+      ),
+      rename: { target: renameTarget, open: openRenameDialog, title: newTitleInput, setTitle: setNewTitleInput, submit: () => { if (renameTarget) void handleRenameChat(renameTarget.id, newTitleInput); } },
+      remove: { target: deleteTarget, open: openDeleteDialog, confirm: () => { if (deleteTarget) void handleDeleteChat(deleteTarget.id); } },
+      closeManagement: closeManagementDialog, mutationPending: sessionMutationPending,
+      savedNotes, filteredSavedNotes, searchQuery, setSearchQuery, savedFilterModule, setSavedFilterModule,
+      deleteSavedNote: handleDeleteSavedNote, clearSavedNotes: handleClearSavedNotes, clearSavedNotesConfirmed, clearSavedNotesPrompt, downloadNote: handleDownloadNote,
+      documentContext: documentContext ?? null, imageContext,
+      selectDocument: (value) => onSelectDocumentContext?.(value),
+      selectImages: (value) => onSelectImageContext?.(value),
+      removeDocument: () => { onClearDocumentContext?.(); onSelectDocumentContext?.(null); },
+      removeImage: (id) => onSelectImageContext?.(imageContext.filter((item) => item.id !== id)),
+      transcriptRef, messagesEndRef,
+    };
+    return <>{renderV12(controller)}</>;
+  }
 
   return (
     <div
@@ -1270,6 +1330,7 @@ export const AIAssistantTab: React.FC<AIAssistantTabProps> = ({
 
             {/* Chat Messages Timeline Scroll Box */}
             <div
+              ref={transcriptRef}
               className={`eq-ai-transcript flex-1 p-4 sm:p-5 overflow-y-auto space-y-4 ${
                 isFullscreen ? 'bg-slate-950/60' : 'bg-slate-50/30'
               }`}

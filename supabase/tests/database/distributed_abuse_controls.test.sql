@@ -128,7 +128,8 @@ select is(
   'rejected NULL-auth transition is rolled back'
 );
 select is(
-  (select count(*)::integer from public.abuse_rate_limit_windows where operation = 'project_application_transition'),
+  (select count(*)::integer from public.abuse_rate_limit_windows
+   where operation = 'project_application_transition' and actor_id::text like 'a6300000-0000-4000-8000-%'),
   0,
   'rejected NULL-auth transition creates no budget state'
 );
@@ -186,7 +187,9 @@ select is(
 );
 select is(
   (select count(*)::integer from public.abuse_rate_limit_windows
-   where operation in ('project_application_transition', 'project_invitation_transition')),
+   where operation in ('project_application_transition', 'project_invitation_transition')
+     -- Only this file's fixture actors: budget rows from other local runs must not change the result.
+     and actor_id::text like 'a6300000-0000-4000-8000-%'),
   2,
   'FK cleanup does not add transition budget entries beyond user actions'
 );

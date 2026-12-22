@@ -6,29 +6,36 @@ import { deleteDocument, listDocuments, uploadDocument, validateDocumentSelectio
 import type { AiImage } from '../images/imageApi';
 import { ImagesPanel } from './ImagesPanel';
 import { LibraryDeleteDialog } from './LibraryDeleteDialog';
+import type { DocumentsController, ImagesController } from './libraryController';
 
-type Props = { authenticated: boolean; lang: Language; onRequireAuth: () => void; onUseWithTutor: (document: AiDocument) => void; onUseImagesWithTutor: (images: AiImage[]) => void };
+type Props = { authenticated: boolean; lang: Language; onRequireAuth: () => void; onUseWithTutor: (document: AiDocument) => void; onUseImagesWithTutor: (images: AiImage[]) => void;
+  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers; `images` is the ImagesPanel (also rendered through its V12 view). */
+  renderV12?: (controller: DocumentsController, images: React.ReactNode) => React.ReactNode;
+  renderImagesV12?: (controller: ImagesController) => React.ReactNode;
+};
 
 const COPY = {
   ru: {
-    title: 'Частная библиотека', subtitle: 'Инженерные документы и визуальные материалы для AI Tutor.', documents: 'Документы', documentHint: 'PDF, DOCX, TXT или Markdown до 10 МБ · до 20 документов.',
-    private: 'Приватно — файлы доступны только вашему аккаунту и передаются AI Tutor лишь по вашему выбору.', upload: 'Загрузить документ', uploading: 'Загрузка…', loading: 'Загружаем документы…', retry: 'Повторить',
-    emptyTitle: 'Здесь будут ваши инженерные документы', empty: 'Загрузите PDF, DOCX, TXT или Markdown и используйте материал как контекст в AI Tutor.', attach: 'Добавить в AI Tutor', remove: 'Удалить', login: 'Войдите, чтобы открыть частную библиотеку.', signIn: 'Войти',
+    title: 'Частная библиотека', subtitle: 'Инженерные документы и визуальные материалы для ИИ-Тьютора.', documents: 'Документы', documentHint: 'PDF, DOCX, TXT или Markdown до 10 МБ · до 20 документов.',
+    private: 'Приватно — файлы доступны только вашему аккаунту и передаются ИИ-Тьютору лишь по вашему выбору.', upload: 'Загрузить документ', uploading: 'Загрузка…', loading: 'Загружаем документы…', retry: 'Повторить',
+    emptyTitle: 'Здесь будут ваши инженерные документы', empty: 'Загрузите PDF, DOCX, TXT или Markdown и используйте материал как контекст в ИИ-Тьюторе.', attach: 'Добавить в ИИ-Тьютор', remove: 'Удалить', login: 'Войдите, чтобы открыть частную библиотеку.', signIn: 'Войти',
     loadError: 'Не удалось загрузить документы. Проверьте соединение и попробуйте снова.', uploadError: 'Не удалось загрузить документ. Попробуйте ещё раз.', unsupported: 'Выберите PDF, DOCX, TXT или Markdown.', tooLarge: 'Файл больше 10 МБ. Выберите документ меньшего размера.', quota: 'Достигнут лимит: в библиотеке может быть до 20 документов.', parseError: 'Не удалось обработать файл. Попробуйте другой документ или загрузите его повторно.',
-    deleteTitle: 'Удалить документ?', deleteDescription: 'Файл будет удалён из частной библиотеки вместе с обработанным контекстом. Существующие ответы AI Tutor останутся в истории.', cancel: 'Отмена', deleting: 'Удаление…', deleteConfirm: 'Удалить документ', deleteError: 'Не удалось удалить документ. Файл остался в библиотеке — попробуйте снова.', deleted: 'Документ удалён из частной библиотеки.',
-    ready: 'Готов', processing: 'Обработка', failed: 'Ошибка', ocr: 'Нужен текстовый PDF', uploaded: 'Загружен', uploadSuccess: 'Документ добавлен в частную библиотеку.', pages: 'стр.', safety: 'Перед инженерным решением сверяйте ответ AI Tutor с исходным документом.', name: 'Имя', type: 'Тип', size: 'Размер', updated: 'Обновлён', status: 'Статус', actions: 'Действия',
+    deleteTitle: 'Удалить документ?', deleteDescription: 'Файл будет удалён из частной библиотеки вместе с обработанным контекстом. Существующие ответы ИИ-Тьютора останутся в истории.', cancel: 'Отмена', deleting: 'Удаление…', deleteConfirm: 'Удалить документ', deleteError: 'Не удалось удалить документ. Файл остался в библиотеке — попробуйте снова.', deleted: 'Документ удалён из частной библиотеки.',
+    ready: 'Готов', processing: 'Обработка', failed: 'Ошибка', ocr: 'Нужен текстовый PDF', uploaded: 'Загружен', uploadSuccess: 'Документ добавлен в частную библиотеку.', pages: 'стр.', safety: 'Перед инженерным решением сверяйте ответ ИИ-Тьютора с исходным документом.', name: 'Имя', type: 'Тип', size: 'Размер', updated: 'Обновлён', status: 'Статус', actions: 'Действия',
   },
   kk: {
-    title: 'Жеке кітапхана', subtitle: 'AI Tutor үшін инженерлік құжаттар мен көрнекі материалдар.', documents: 'Құжаттар', documentHint: 'PDF, DOCX, TXT немесе Markdown, 10 МБ-қа дейін · 20 құжатқа дейін.',
-    private: 'Құпия — файлдар тек аккаунтыңызға қолжетімді және AI Tutor-ға тек өз таңдауыңызбен жіберіледі.', upload: 'Құжат жүктеу', uploading: 'Жүктелуде…', loading: 'Құжаттар жүктелуде…', retry: 'Қайталау', emptyTitle: 'Инженерлік құжаттарыңыз осында болады', empty: 'PDF, DOCX, TXT немесе Markdown жүктеп, оны AI Tutor контексті ретінде пайдаланыңыз.', attach: 'AI Tutor-ға қосу', remove: 'Жою', login: 'Жеке кітапхананы ашу үшін кіріңіз.', signIn: 'Кіру',
+    title: 'Жеке кітапхана', subtitle: 'ЖИ-Тьютор үшін инженерлік құжаттар мен көрнекі материалдар.', documents: 'Құжаттар', documentHint: 'PDF, DOCX, TXT немесе Markdown, 10 МБ-қа дейін · 20 құжатқа дейін.',
+    private: 'Құпия — файлдар тек аккаунтыңызға қолжетімді және ЖИ-Тьюторға тек өз таңдауыңызбен жіберіледі.', upload: 'Құжат жүктеу', uploading: 'Жүктелуде…', loading: 'Құжаттар жүктелуде…', retry: 'Қайталау', emptyTitle: 'Инженерлік құжаттарыңыз осында болады', empty: 'PDF, DOCX, TXT немесе Markdown жүктеп, оны ЖИ-Тьютор контексті ретінде пайдаланыңыз.', attach: 'ЖИ-Тьюторға қосу', remove: 'Жою', login: 'Жеке кітапхананы ашу үшін кіріңіз.', signIn: 'Кіру',
     loadError: 'Құжаттар жүктелмеді. Байланысты тексеріп, қайталап көріңіз.', uploadError: 'Құжат жүктелмеді. Қайталап көріңіз.', unsupported: 'PDF, DOCX, TXT немесе Markdown таңдаңыз.', tooLarge: 'Файл 10 МБ-тан үлкен. Кішірек құжат таңдаңыз.', quota: 'Кітапханадағы 20 құжат лимитіне жеттіңіз.', parseError: 'Файл өңделмеді. Басқа құжатты қолданып көріңіз немесе қайта жүктеңіз.',
-    deleteTitle: 'Құжат жойылсын ба?', deleteDescription: 'Файл жеке кітапханадан өңделген контекстімен бірге жойылады. AI Tutor-дың бұрынғы жауаптары тарихта қалады.', cancel: 'Бас тарту', deleting: 'Жойылуда…', deleteConfirm: 'Құжатты жою', deleteError: 'Құжат жойылмады. Файл кітапханада қалды — қайталап көріңіз.', deleted: 'Құжат жеке кітапханадан жойылды.', ready: 'Дайын', processing: 'Өңделуде', failed: 'Қате', ocr: 'Мәтіндік PDF қажет', uploaded: 'Жүктелді', uploadSuccess: 'Құжат жеке кітапханаға қосылды.', pages: 'бет', safety: 'Инженерлік шешім алдында AI Tutor жауабын бастапқы құжатпен салыстырыңыз.', name: 'Атауы', type: 'Түрі', size: 'Өлшемі', updated: 'Жаңартылды', status: 'Күйі', actions: 'Әрекеттер',
+    deleteTitle: 'Құжат жойылсын ба?', deleteDescription: 'Файл жеке кітапханадан өңделген контекстімен бірге жойылады. ЖИ-Тьютордың бұрынғы жауаптары тарихта қалады.', cancel: 'Бас тарту', deleting: 'Жойылуда…', deleteConfirm: 'Құжатты жою', deleteError: 'Құжат жойылмады. Файл кітапханада қалды — қайталап көріңіз.', deleted: 'Құжат жеке кітапханадан жойылды.', ready: 'Дайын', processing: 'Өңделуде', failed: 'Қате', ocr: 'Мәтіндік PDF қажет', uploaded: 'Жүктелді', uploadSuccess: 'Құжат жеке кітапханаға қосылды.', pages: 'бет', safety: 'Инженерлік шешім алдында ЖИ-Тьютор жауабын бастапқы құжатпен салыстырыңыз.', name: 'Атауы', type: 'Түрі', size: 'Өлшемі', updated: 'Жаңартылды', status: 'Күйі', actions: 'Әрекеттер',
   },
   en: {
     title: 'Private library', subtitle: 'Engineering documents and visual references for AI Tutor.', documents: 'Documents', documentHint: 'PDF, DOCX, TXT, or Markdown up to 10 MB · up to 20 documents.', private: 'Private — files are visible only to your account and sent to AI Tutor only when you attach them.', upload: 'Upload document', uploading: 'Uploading…', loading: 'Loading documents…', retry: 'Retry', emptyTitle: 'Your engineering documents will appear here', empty: 'Upload a PDF, DOCX, TXT, or Markdown file and use it as context in AI Tutor.', attach: 'Add to AI Tutor', remove: 'Delete', login: 'Sign in to open your private library.', signIn: 'Sign in',
     loadError: 'Documents could not be loaded. Check your connection and try again.', uploadError: 'The document could not be uploaded. Try again.', unsupported: 'Choose a PDF, DOCX, TXT, or Markdown file.', tooLarge: 'The file is larger than 10 MB. Choose a smaller document.', quota: 'You have reached the 20-document library limit.', parseError: 'The file could not be processed. Try another document or upload it again.', deleteTitle: 'Delete document?', deleteDescription: 'The file and its processed context will be removed from your private library. Existing AI Tutor answers remain in conversation history.', cancel: 'Cancel', deleting: 'Deleting…', deleteConfirm: 'Delete document', deleteError: 'The document could not be deleted. It remains in your library — try again.', deleted: 'Document deleted from your private library.', ready: 'Ready', processing: 'Processing', failed: 'Failed', ocr: 'Text-based PDF needed', uploaded: 'Uploaded', uploadSuccess: 'Document added to your private library.', pages: 'pages', safety: 'Verify AI Tutor answers against the source document before making engineering decisions.', name: 'Name', type: 'Type', size: 'Size', updated: 'Updated', status: 'Status', actions: 'Actions',
   },
 } satisfies Record<Language, Record<string, string>>;
+
+export type DocumentsCopy = typeof COPY['ru'];
 
 function formatBytes(bytes: number, lang: Language): string { return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toLocaleString(lang, { maximumFractionDigits: 1 })} MB`; }
 function formatDate(value: string, lang: Language): string { return new Intl.DateTimeFormat(lang === 'kk' ? 'kk-KZ' : lang === 'ru' ? 'ru-KZ' : 'en', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)); }
@@ -48,7 +55,7 @@ function uploadError(error: unknown, lang: Language): string {
   return labels.uploadError;
 }
 
-export const DocumentsTab: React.FC<Props> = ({ authenticated, lang, onRequireAuth, onUseWithTutor, onUseImagesWithTutor }) => {
+export const DocumentsTab: React.FC<Props> = ({ authenticated, lang, onRequireAuth, onUseWithTutor, onUseImagesWithTutor, renderV12, renderImagesV12 }) => {
   const labels = COPY[lang];
   const inputRef = useRef<HTMLInputElement>(null);
   const [documents, setDocuments] = useState<AiDocument[]>([]);
@@ -60,9 +67,11 @@ export const DocumentsTab: React.FC<Props> = ({ authenticated, lang, onRequireAu
   const [pendingDelete, setPendingDelete] = useState<AiDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const load = useCallback(async () => {
+  // keepError: the refresh after a rejected upload must not clear that upload's error (it would be
+  // batched with setError(uploadError) and never render). A failed refresh still shows the list error.
+  const load = useCallback(async ({ keepError = false }: { keepError?: boolean } = {}) => {
     if (!authenticated) return;
-    setLoading(true); setError(null);
+    setLoading(true); if (!keepError) setError(null);
     try { setDocuments(await listDocuments()); setListFailed(false); } catch { setError(labels.loadError); setListFailed(true); } finally { setLoading(false); }
   }, [authenticated, labels.loadError]);
 
@@ -74,7 +83,7 @@ export const DocumentsTab: React.FC<Props> = ({ authenticated, lang, onRequireAu
     if (validationError) { setError(validationError); if (inputRef.current) inputRef.current.value = ''; return; }
     setUploading(true); setError(null); setNotice(null); setListFailed(false);
     try { const document = await uploadDocument(file); setDocuments((current) => [document, ...current.filter((item) => item.id !== document.id)]); setNotice(labels.uploadSuccess); }
-    catch (caught) { setError(uploadError(caught, lang)); void load(); }
+    catch (caught) { setError(uploadError(caught, lang)); void load({ keepError: true }); }
     finally { setUploading(false); if (inputRef.current) inputRef.current.value = ''; }
   }
 
@@ -84,6 +93,16 @@ export const DocumentsTab: React.FC<Props> = ({ authenticated, lang, onRequireAu
     try { await deleteDocument(pendingDelete.id); setDocuments((current) => current.filter((item) => item.id !== pendingDelete.id)); setPendingDelete(null); setNotice(labels.deleted); }
     catch { setError(labels.deleteError); }
     finally { setDeleting(false); }
+  }
+
+  if (renderV12) {
+    const controller: DocumentsController = {
+      lang, copy: labels, authenticated, requireAuth: onRequireAuth, accept: '.pdf,.docx,.txt,.md,.markdown',
+      documents, loading, uploading, error, listFailed, notice,
+      reload: () => { void load(); }, upload: (file) => { void onFile(file); }, useWithTutor: onUseWithTutor,
+      pendingDelete, deleting, requestDelete: setPendingDelete, cancelDelete: () => setPendingDelete(null), confirmDelete: () => { void confirmDelete(); },
+    };
+    return <>{renderV12(controller, authenticated ? <ImagesPanel lang={lang} onUseWithTutor={onUseImagesWithTutor} renderV12={renderImagesV12} /> : null)}</>;
   }
 
   if (!authenticated) return <section className="eq-library-guest"><LockKeyhole aria-hidden="true" /><p>{labels.login}</p><button type="button" onClick={onRequireAuth} className="eq-button eq-button--primary">{labels.signIn}</button></section>;

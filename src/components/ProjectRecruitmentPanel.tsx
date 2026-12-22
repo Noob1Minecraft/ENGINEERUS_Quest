@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CircleDot, MessageCircle, Plus, Send, UserPlus, X } from 'lucide-react';
 import type {
   Language,
@@ -35,6 +35,7 @@ import {
 } from '../projects/projectApi';
 import { createDirectConversation } from '../directChat/directChatApi';
 import { Button, EmptyState, LoadingState } from './ui';
+import type { RecruitmentController, RequestsController } from './collabController';
 
 const COPY = {
   ru: {
@@ -65,6 +66,8 @@ const COPY = {
     noApplications: 'You do not have any active applications yet.', noInvitations: 'There are no new invitations.', pending: 'Awaiting decision', accepted: 'Accepted', rejected: 'Rejected', withdrawn: 'Withdrawn', cancelled: 'Cancelled', expired: 'Expired', loading: 'Loading project requests…',
   },
 } satisfies Record<Language, Record<string, string>>;
+
+export type RecruitmentCopy = typeof COPY['ru'];
 
 type RoleForm = {
   title: string;
@@ -180,13 +183,15 @@ function RoleStatus({ role, lang }: { role: ProjectRole; lang: Language }) {
 }
 
 export function ProjectRecruitmentPanel({
-  project, owner, taxonomies, lang, onOpenConversation,
+  project, owner, taxonomies, lang, onOpenConversation, renderV12,
 }: {
   project: ProjectDetail;
   owner: boolean;
   taxonomies: ProfileTaxonomies;
   lang: Language;
   onOpenConversation?: (conversationId: string) => void;
+  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
+  renderV12?: (controller: RecruitmentController) => React.ReactNode;
 }) {
   const copy = COPY[lang];
   const [roles, setRoles] = useState<ProjectRole[]>([]);
@@ -228,11 +233,16 @@ export function ProjectRecruitmentPanel({
     role.id, applications.filter(({ role_id }) => role_id === role.id),
   ])), [roles, applications]);
 
+  // One recruitment request at a time: a second click before the first finishes is ignored
+  // (the disabled state alone can lag a re-render behind a fast double click).
+  const actionInFlight = useRef(false);
   async function action(run: () => Promise<unknown>, success: string): Promise<void> {
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
     setSaving(true); setError(''); setNotice('');
     try { await run(); await refresh(); setNotice(success); }
     catch { setError(errorMessage(lang)); }
-    finally { setSaving(false); }
+    finally { actionInFlight.current = false; setSaving(false); }
   }
 
   async function openConversation(profileId: string): Promise<void> {
@@ -265,6 +275,26 @@ export function ProjectRecruitmentPanel({
       positions_total: role.positions_total, status: role.status,
       skills: role.skills.map(({ skill, requirement, weight }) => ({ skill_id: skill.id, requirement, weight })),
     });
+  }
+
+  if (renderV12) {
+    const controller: RecruitmentController = {
+      lang, copy, project, owner, taxonomies, canAddRole: owner && ['draft', 'open', 'in_progress'].includes(project.status),
+      roles, applicationsForRole: (roleId) => applicationsByRole.get(roleId) ?? [], invitations, candidates,
+      loading, saving, error, notice, creating, editingId, form, setForm,
+      startCreate: () => { setCreating(true); setEditingId(null); setForm(EMPTY_ROLE); }, cancelEditor: () => { setCreating(false); setEditingId(null); },
+      saveRole: () => { void saveRole(); }, editRole,
+      closeRole: (role) => { void action(() => closeProjectRole(role.id), 'Role closed.'); },
+      inviteeFor: (roleId) => invitees[roleId] ?? '', setInvitee: (roleId, profileId) => setInvitees((current) => ({ ...current, [roleId]: profileId })),
+      noteFor: (key) => notes[key] ?? '', setNote: (key, value) => setNotes((current) => ({ ...current, [key]: value })),
+      invite: (role) => { void action(() => inviteToProjectRole(role.id, invitees[role.id], notes[`invite-${role.id}`] ?? ''), 'Invitation sent.'); },
+      apply: (role) => { void action(() => applyToProjectRole(role.id, notes[role.id] ?? ''), 'Application sent.'); },
+      acceptApplication: (application) => { void action(() => acceptProjectApplication(application.id), 'Application accepted.'); },
+      rejectApplication: (application) => { void action(() => rejectProjectApplication(application.id), 'Application rejected.'); },
+      cancelInvitation: (invitation) => { void action(() => cancelProjectInvitation(invitation.id), 'Invitation cancelled.'); },
+      openConversation: (profileId) => { void openConversation(profileId); },
+    };
+    return <>{renderV12(controller)}</>;
   }
 
   if (loading) return <LoadingState label={copy.loading} />;
@@ -302,12 +332,17 @@ export function ProjectRecruitmentPanel({
   );
 }
 
-export function ProjectRequestsPanel({ lang, onOpenConversation }: { lang: Language; onOpenConversation?: (conversationId: string) => void }) {
+export function ProjectRequestsPanel({ lang, onOpenConversation, renderV12 }: { lang: Language; onOpenConversation?: (conversationId: string) => void;
+  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
+  renderV12?: (controller: RequestsController) => React.ReactNode }) {
   const copy = COPY[lang];
   const [applications, setApplications] = useState<ProjectApplication[]>([]);
   const [invitations, setInvitations] = useState<ProjectInvitation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  const busyRef = useRef<string | null>(null);
 
   async function refresh(): Promise<void> {
     const [applicationRows, invitationRows] = await Promise.all([listMyProjectApplications(), listMyProjectInvitations()]);
@@ -322,6 +357,25 @@ export function ProjectRequestsPanel({ lang, onOpenConversation }: { lang: Langu
     setError('');
     try { const { conversation_id } = await createDirectConversation(profileId, projectId); onOpenConversation?.(conversation_id); }
     catch { setError(errorMessage(lang)); }
+  }
+  // V12: one request at a time, with the row's id exposed so its buttons show progress, and a success
+  // notice (English key, localized by the V12 copy) after the list refreshes.
+  async function guardedAction(id: string, run: () => Promise<unknown>, success: string): Promise<void> {
+    if (busyRef.current) return;
+    busyRef.current = id; setBusyId(id); setError(''); setNotice('');
+    try { await run(); await refresh(); setNotice(success); }
+    catch { setError(errorMessage(lang)); }
+    finally { busyRef.current = null; setBusyId(null); }
+  }
+  if (renderV12) {
+    const controller: RequestsController = {
+      lang, copy, applications, invitations, loading, error, busyId, notice,
+      withdraw: (application) => { void guardedAction(application.id, () => withdrawProjectApplication(application.id), 'Application withdrawn.'); },
+      acceptInvitation: (invitation) => { void guardedAction(invitation.id, () => acceptProjectInvitation(invitation.id), 'Invitation accepted.'); },
+      rejectInvitation: (invitation) => { void guardedAction(invitation.id, () => rejectProjectInvitation(invitation.id), 'Invitation declined.'); },
+      openConversation: (profileId, projectId) => { void openConversation(profileId, projectId); },
+    };
+    return <>{renderV12(controller)}</>;
   }
   if (loading) return <LoadingState label={copy.loading} />;
   return <section className="eq-requests" aria-labelledby="project-requests-title">
