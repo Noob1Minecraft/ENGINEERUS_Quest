@@ -75,7 +75,7 @@ set local request.jwt.claim.sub = 'ad000000-0000-4000-8000-000000000001';
 set local role authenticated;
 
 select is(public.is_admin(), true, 'bootstrapped admin is recognized');
-select is((select count(*)::integer from public.admin_list_feedback(25,null,null) where id = 'af000000-0000-4000-8000-000000000001'), 1, 'admin can list feedback');
+select is((select count(*)::integer from public.admin_list_feedback(25,null,null)), 1, 'admin can list feedback');
 select is((select message from public.admin_get_feedback('af000000-0000-4000-8000-000000000001')), 'Synthetic admin workflow feedback', 'admin can read full feedback');
 select is((select status from public.admin_update_feedback_status('af000000-0000-4000-8000-000000000001','reviewed')), 'reviewed', 'admin can update feedback status');
 select is((select reviewed_by from public.admin_get_feedback('af000000-0000-4000-8000-000000000001')), 'ad000000-0000-4000-8000-000000000001'::uuid, 'reviewer identity comes from auth.uid');
@@ -84,7 +84,7 @@ select is((select user_id from public.admin_grant_role('ad000000-0000-4000-8000-
 select is((select count(*)::integer from public.admin_grant_role('ad000000-0000-4000-8000-000000000003')), 1, 'duplicate grant is idempotent');
 
 reset role;
-select is((select count(*)::integer from public.admin_roles where user_id = 'ad000000-0000-4000-8000-000000000003'), 1, 'duplicate grant creates only one admin row');
+select is((select count(*)::integer from public.admin_roles), 2, 'duplicate grant creates only one admin row');
 set local request.jwt.claim.sub = 'ad000000-0000-4000-8000-000000000003';
 set local role authenticated;
 select is(public.is_admin(), true, 'promoted user gains admin access immediately');

@@ -47,11 +47,6 @@ export async function markDirectConversationRead(conversationId: string, fetcher
 export async function blockDirectChatUser(profileId: string, fetcher: DirectChatFetcher = apiFetch) {
   return fetcher<void>(`/api/direct-chat/blocks/${profileId}`, { method: 'POST' });
 }
-export type DirectChatBlock = { profile_id: string; created_at: string };
-/** The signed-in user's own blocks (read-only). */
-export async function listDirectChatBlocks(fetcher: DirectChatFetcher = apiFetch) {
-  return fetcher<{ blocks: DirectChatBlock[] }>('/api/direct-chat/blocks');
-}
 export async function unblockDirectChatUser(profileId: string, fetcher: DirectChatFetcher = apiFetch) {
   return fetcher<void>(`/api/direct-chat/blocks/${profileId}`, { method: 'DELETE' });
 }

@@ -4,25 +4,21 @@ import type { Language } from '../types';
 import { ApiError } from '../utils/api';
 import { deleteImage, listImages, uploadImage, validateImageSelection, type AiImage } from '../images/imageApi';
 import { LibraryDeleteDialog } from './LibraryDeleteDialog';
-import type { ImagesController } from './libraryController';
 
-type Props = { lang: Language; onUseWithTutor: (images: AiImage[]) => void;
-  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
-  renderV12?: (controller: ImagesController) => React.ReactNode;
-};
+type Props = { lang: Language; onUseWithTutor: (images: AiImage[]) => void };
 
 const COPY = {
   ru: {
-    title: 'Изображения', subtitle: 'Чертежи, схемы и фотографии инженерных объектов.', note: 'JPEG, PNG или WebP до 8 МиБ и 24 Мп · до 30 изображений.', private: 'Приватно — изображение используется ИИ-Тьютором только после вашего выбора.',
-    upload: 'Загрузить изображение', uploading: 'Загрузка…', emptyTitle: 'Добавьте визуальный контекст', empty: 'Загрузите схему, чертёж или фотографию и выберите до трёх изображений для запроса к ИИ-Тьютору.', attach: 'Добавить в ИИ-Тьютор', selected: 'выбрано', remove: 'Удалить', loading: 'Загружаем изображения…', more: 'Показать ещё', retry: 'Повторить',
+    title: 'Изображения', subtitle: 'Чертежи, схемы и фотографии инженерных объектов.', note: 'JPEG, PNG или WebP до 8 МиБ и 24 Мп · до 30 изображений.', private: 'Приватно — изображение используется AI Tutor только после вашего выбора.',
+    upload: 'Загрузить изображение', uploading: 'Загрузка…', emptyTitle: 'Добавьте визуальный контекст', empty: 'Загрузите схему, чертёж или фотографию и выберите до трёх изображений для запроса в AI Tutor.', attach: 'Добавить в AI Tutor', selected: 'выбрано', remove: 'Удалить', loading: 'Загружаем изображения…', more: 'Показать ещё', retry: 'Повторить',
     loadError: 'Не удалось загрузить изображения. Проверьте соединение и попробуйте снова.', uploadError: 'Не удалось загрузить изображение. Попробуйте ещё раз.', unsupported: 'Выберите изображение JPEG, PNG или WebP.', tooLarge: 'Файл больше 8 МиБ. Выберите изображение меньшего размера.', dimensions: 'Изображение слишком большое по размерам. Уменьшите его и попробуйте снова.', malformed: 'Файл не удалось распознать как корректное изображение.', quota: 'Достигнут лимит: в библиотеке может быть до 30 изображений.', maxSelected: 'Для одного запроса можно выбрать не более трёх изображений.',
-    deleteTitle: 'Удалить изображение?', deleteDescription: 'Изображение будет удалено из частной библиотеки. Существующие ответы ИИ-Тьютора останутся в истории.', cancel: 'Отмена', deleting: 'Удаление…', deleteConfirm: 'Удалить изображение', deleteError: 'Не удалось удалить изображение. Оно осталось в библиотеке — попробуйте снова.', deleted: 'Изображение удалено из частной библиотеки.', uploadSuccess: 'Изображение добавлено в частную библиотеку.', ready: 'Готово', processing: 'Обработка', failed: 'Ошибка', safety: 'Визуальный анализ не подтверждает точные размеры, материал, прочность или безопасность.',
+    deleteTitle: 'Удалить изображение?', deleteDescription: 'Изображение будет удалено из частной библиотеки. Существующие ответы AI Tutor останутся в истории.', cancel: 'Отмена', deleting: 'Удаление…', deleteConfirm: 'Удалить изображение', deleteError: 'Не удалось удалить изображение. Оно осталось в библиотеке — попробуйте снова.', deleted: 'Изображение удалено из частной библиотеки.', uploadSuccess: 'Изображение добавлено в частную библиотеку.', ready: 'Готово', processing: 'Обработка', failed: 'Ошибка', safety: 'Визуальный анализ не подтверждает точные размеры, материал, прочность или безопасность.',
   },
   kk: {
-    title: 'Суреттер', subtitle: 'Сызбалар, схемалар және инженерлік нысандардың фотосуреттері.', note: 'JPEG, PNG немесе WebP, 8 МиБ және 24 Мп-қа дейін · 30 суретке дейін.', private: 'Құпия — сурет ЖИ-Тьюторда тек өз таңдауыңыздан кейін пайдаланылады.',
-    upload: 'Сурет жүктеу', uploading: 'Жүктелуде…', emptyTitle: 'Көрнекі контекст қосыңыз', empty: 'Схема, сызба немесе фото жүктеп, ЖИ-Тьютор сұрауына үш суретке дейін таңдаңыз.', attach: 'ЖИ-Тьюторға қосу', selected: 'таңдалды', remove: 'Жою', loading: 'Суреттер жүктелуде…', more: 'Тағы көрсету', retry: 'Қайталау',
+    title: 'Суреттер', subtitle: 'Сызбалар, схемалар және инженерлік нысандардың фотосуреттері.', note: 'JPEG, PNG немесе WebP, 8 МиБ және 24 Мп-қа дейін · 30 суретке дейін.', private: 'Құпия — сурет AI Tutor-да тек өз таңдауыңыздан кейін пайдаланылады.',
+    upload: 'Сурет жүктеу', uploading: 'Жүктелуде…', emptyTitle: 'Көрнекі контекст қосыңыз', empty: 'Схема, сызба немесе фото жүктеп, AI Tutor сұрауына үш суретке дейін таңдаңыз.', attach: 'AI Tutor-ға қосу', selected: 'таңдалды', remove: 'Жою', loading: 'Суреттер жүктелуде…', more: 'Тағы көрсету', retry: 'Қайталау',
     loadError: 'Суреттер жүктелмеді. Байланысты тексеріп, қайталап көріңіз.', uploadError: 'Сурет жүктелмеді. Қайталап көріңіз.', unsupported: 'JPEG, PNG немесе WebP суретін таңдаңыз.', tooLarge: 'Файл 8 МиБ-тан үлкен. Кішірек сурет таңдаңыз.', dimensions: 'Суреттің өлшемі тым үлкен. Оны кішірейтіп, қайталап көріңіз.', malformed: 'Файл дұрыс сурет ретінде танылмады.', quota: 'Кітапханадағы 30 сурет лимитіне жеттіңіз.', maxSelected: 'Бір сұрауға үш суреттен артық таңдауға болмайды.',
-    deleteTitle: 'Сурет жойылсын ба?', deleteDescription: 'Сурет жеке кітапханадан жойылады. ЖИ-Тьютордың бұрынғы жауаптары тарихта қалады.', cancel: 'Бас тарту', deleting: 'Жойылуда…', deleteConfirm: 'Суретті жою', deleteError: 'Сурет жойылмады. Ол кітапханада қалды — қайталап көріңіз.', deleted: 'Сурет жеке кітапханадан жойылды.', uploadSuccess: 'Сурет жеке кітапханаға қосылды.', ready: 'Дайын', processing: 'Өңделуде', failed: 'Қате', safety: 'Көрнекі талдау нақты өлшемдерді, материалды, беріктікті немесе қауіпсіздікті растамайды.',
+    deleteTitle: 'Сурет жойылсын ба?', deleteDescription: 'Сурет жеке кітапханадан жойылады. AI Tutor-дың бұрынғы жауаптары тарихта қалады.', cancel: 'Бас тарту', deleting: 'Жойылуда…', deleteConfirm: 'Суретті жою', deleteError: 'Сурет жойылмады. Ол кітапханада қалды — қайталап көріңіз.', deleted: 'Сурет жеке кітапханадан жойылды.', uploadSuccess: 'Сурет жеке кітапханаға қосылды.', ready: 'Дайын', processing: 'Өңделуде', failed: 'Қате', safety: 'Көрнекі талдау нақты өлшемдерді, материалды, беріктікті немесе қауіпсіздікті растамайды.',
   },
   en: {
     title: 'Images', subtitle: 'Drawings, diagrams, and photos of engineering objects.', note: 'JPEG, PNG, or WebP up to 8 MiB and 24 MP · up to 30 images.', private: 'Private — an image is used by AI Tutor only after you select it.',
@@ -31,8 +27,6 @@ const COPY = {
     deleteTitle: 'Delete image?', deleteDescription: 'The image will be removed from your private library. Existing AI Tutor answers remain in conversation history.', cancel: 'Cancel', deleting: 'Deleting…', deleteConfirm: 'Delete image', deleteError: 'The image could not be deleted. It remains in your library — try again.', deleted: 'Image deleted from your private library.', uploadSuccess: 'Image added to your private library.', ready: 'Ready', processing: 'Processing', failed: 'Failed', safety: 'Visual analysis does not certify dimensions, materials, integrity, or safety.',
   },
 } satisfies Record<Language, Record<string, string>>;
-
-export type ImagesCopy = typeof COPY['ru'];
 
 function formatBytes(bytes: number, lang: Language): string { return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toLocaleString(lang, { maximumFractionDigits: 1 })} MB`; }
 function formatDate(value: string, lang: Language): string { return new Intl.DateTimeFormat(lang === 'kk' ? 'kk-KZ' : lang === 'ru' ? 'ru-KZ' : 'en', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)); }
@@ -47,7 +41,7 @@ function imageError(error: unknown, lang: Language): string {
   return labels.uploadError;
 }
 
-export const ImagesPanel: React.FC<Props> = ({ lang, onUseWithTutor, renderV12 }) => {
+export const ImagesPanel: React.FC<Props> = ({ lang, onUseWithTutor }) => {
   const labels = COPY[lang];
   const inputRef = useRef<HTMLInputElement>(null);
   const [images, setImages] = useState<AiImage[]>([]);
@@ -108,17 +102,6 @@ export const ImagesPanel: React.FC<Props> = ({ lang, onUseWithTutor, renderV12 }
   }
 
   const selectedImages = selected.map((id) => images.find((image) => image.id === id)).filter((image): image is AiImage => Boolean(image));
-
-  if (renderV12) {
-    const controller: ImagesController = {
-      lang, copy: labels, accept: 'image/jpeg,image/png,image/webp',
-      images, selected, selectedImages, toggle, useSelectedWithTutor: () => onUseWithTutor(selectedImages),
-      hasMore: Boolean(cursor), loadMore: () => { void loadMore(); }, loading, loadingMore, uploading, error, listFailed, notice,
-      reload: () => { void load(); }, upload: (file) => { void onFile(file); },
-      pendingDelete, deleting, requestDelete: setPendingDelete, cancelDelete: () => setPendingDelete(null), confirmDelete: () => { void confirmDelete(); },
-    };
-    return <>{renderV12(controller)}</>;
-  }
 
   return <section aria-labelledby="images-heading" className="eq-image-library space-y-4 border-t border-slate-200 pt-7">
     {/* Image captions retain overflow-wrap:anywhere through the compact-grid stylesheet. */}

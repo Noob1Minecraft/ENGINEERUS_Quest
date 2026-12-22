@@ -16,14 +16,6 @@ export class InvalidAccessTokenError extends Error {
   }
 }
 
-/** A valid Supabase token for an anonymous (guest) session. Never accepted for application features. */
-export class AnonymousAccessTokenError extends Error {
-  constructor() {
-    super("Anonymous sessions cannot use protected features.");
-    this.name = "AnonymousAccessTokenError";
-  }
-}
-
 export class AuthConfigurationError extends Error {
   constructor() {
     super("Authentication service is unavailable.");
@@ -64,15 +56,11 @@ export function createSupabaseAccessTokenVerifier(
       if (!payload.sub || !UUID_PATTERN.test(payload.sub) || payload.role !== "authenticated") {
         throw new InvalidAccessTokenError();
       }
-      // Anonymous sign-ins also carry role=authenticated; reject them even if the hosted
-      // "Allow anonymous sign-ins" setting is ever turned on.
-      if (payload.is_anonymous === true) throw new AnonymousAccessTokenError();
 
       return { userId: payload.sub, claims: payload };
     } catch (error) {
       if (error instanceof AuthConfigurationError) throw error;
       if (error instanceof InvalidAccessTokenError) throw error;
-      if (error instanceof AnonymousAccessTokenError) throw error;
       if (error instanceof joseErrors.JOSEError || error instanceof Error) {
         throw new InvalidAccessTokenError();
       }

@@ -8,9 +8,6 @@ import {
   listDirectMessages,
   markDirectConversationRead,
   sendDirectMessage,
-  blockDirectChatUser,
-  listDirectChatBlocks,
-  unblockDirectChatUser,
   type DirectChatEligibleContact,
   type DirectConversation,
   type DirectMessage,
@@ -18,8 +15,6 @@ import {
 import { directChatPollDelay } from '../directChat/pollingPolicy';
 import { Button, EmptyState, LoadingState } from './ui';
 import { useDialogFocus } from '../hooks/useDialogFocus';
-import type { ChatController } from './chatController';
-import { ApiError } from '../utils/api';
 
 const TEXT = {
   ru: {
@@ -48,8 +43,6 @@ const TEXT = {
   },
 } satisfies Record<Language, Record<string, string>>;
 
-export type ChatCopy = typeof TEXT['ru'];
-
 type ConversationCandidate = { key: string; profileId: string; projectId: string; name: string; project: string; context: string };
 
 function name(conversation: DirectConversation) {
@@ -73,10 +66,8 @@ function eligibleCandidates(contacts: DirectChatEligibleContact[], lang: Languag
   return [...new Map(rows.map((row) => [`${row.profileId}:${row.projectId}`, row])).values()];
 }
 
-export function DirectChatTab({ authenticated, currentUserId, lang, initialConversationId, onRequireAuth, renderV12 }: {
+export function DirectChatTab({ authenticated, currentUserId, lang, initialConversationId, onRequireAuth }: {
   authenticated: boolean; currentUserId: string | null; lang: Language; initialConversationId?: string | null; onRequireAuth: () => void;
-  /** DEV-only alternative presentation (V12). Receives this component's own state and handlers. */
-  renderV12?: (controller: ChatController) => React.ReactNode;
 }) {
   const copy = TEXT[lang];
   const [conversations, setConversations] = useState<DirectConversation[]>([]);
@@ -93,7 +84,7 @@ export function DirectChatTab({ authenticated, currentUserId, lang, initialConve
   const closeRef = useRef<HTMLButtonElement>(null);
   const startDialogRef = useRef<HTMLElement>(null);
   const selectedRef = useRef(selectedId); selectedRef.current = selectedId;
-  useDialogFocus({ open: startOpen, onClose: () => setStartOpen(false), dialogRef: startDialogRef, initialFocusRef: closeRef, enabled: !renderV12 });
+  useDialogFocus({ open: startOpen, onClose: () => setStartOpen(false), dialogRef: startDialogRef, initialFocusRef: closeRef });
 
   const refreshConversations = useCallback(async () => {
     const result = await listDirectConversations();
@@ -179,66 +170,8 @@ export function DirectChatTab({ authenticated, currentUserId, lang, initialConve
       const { message } = await sendDirectMessage(selectedId, content);
       setMessages((current) => current.some(({ id }) => id === message.id) ? current : [...current, message]);
       setDraft(''); await refreshConversations();
-    } catch (requestError) {
-      if (requestError instanceof ApiError && requestError.code === 'direct_chat_blocked') {
-        setDeliveryBlocked((current) => new Set(current).add(selectedId));
-      }
-      setError(errorText(requestError, lang));
-    }
-    finally { setSending(false); }
-  }
-
-  // Blocking (existing backend). One request at a time; the state reflects only confirmed results.
-  const [blockedIds, setBlockedIds] = useState<Set<string>>(() => new Set());
-  const [deliveryBlocked, setDeliveryBlocked] = useState<Set<string>>(() => new Set());
-  const [blockBusy, setBlockBusy] = useState(false);
-  const blockInFlight = useRef(false);
-  const blockRevision = useRef(0);
-
-  // Restore the user's own blocks when Messages loads or reloads (V12 shows block state). A failure
-  // leaves the list empty: the server still refuses blocked messages, and that refusal is shown as
-  // deliveryBlocked. A block/unblock confirmed while the list was loading wins over the older list.
-  // Boolean, not the render function itself: the prop is a new closure on every render.
-  const showsBlockState = Boolean(renderV12);
-  useEffect(() => {
-    if (!authenticated || !showsBlockState) { setBlockedIds(new Set()); return; }
-    let active = true; const revision = blockRevision.current;
-    listDirectChatBlocks()
-      .then(({ blocks }) => {
-        if (!active || revision !== blockRevision.current) return;
-        setBlockedIds(new Set((Array.isArray(blocks) ? blocks : []).map(({ profile_id }) => profile_id).filter((id) => typeof id === 'string')));
-      })
-      .catch(() => { /* keep the confirmed in-session state; server enforcement is unchanged */ });
-    return () => { active = false; };
-  }, [authenticated, showsBlockState, currentUserId]);
-
-  async function changeBlock(profileId: string, blocked: boolean) {
-    if (blockInFlight.current) return;
-    blockInFlight.current = true; blockRevision.current += 1; setBlockBusy(true); setError('');
-    try {
-      if (blocked) await blockDirectChatUser(profileId); else await unblockDirectChatUser(profileId);
-      setBlockedIds((current) => { const next = new Set(current); if (blocked) next.add(profileId); else next.delete(profileId); return next; });
-      if (!blocked) {
-        const affected = conversations.filter((conversation) => conversation.other_user?.id === profileId).map(({ id }) => id);
-        setDeliveryBlocked((current) => { const next = new Set(current); for (const id of affected) next.delete(id); return next; });
-      }
     } catch (requestError) { setError(errorText(requestError, lang)); }
-    finally { blockInFlight.current = false; setBlockBusy(false); }
-  }
-
-  if (renderV12) {
-    const controller: ChatController = {
-      lang, copy, authenticated, requireAuth: onRequireAuth, currentUserId, initialConversationId: initialConversationId ?? null,
-      conversations, selectedId, selected, select: setSelectedId, messages, draft, setDraft, submit: (event) => { void submit(event); },
-      loading, sending, error, startOpen, openStart: () => { void openStartConversation(); }, closeStart: () => setStartOpen(false),
-      startLoading, candidates, startConversation: (candidate) => { void startConversation(candidate); },
-      blockedByMe: Boolean(selected?.other_user && blockedIds.has(selected.other_user.id)),
-      deliveryBlocked: Boolean(selectedId && deliveryBlocked.has(selectedId)),
-      blockBusy,
-      block: () => { if (selected?.other_user) void changeBlock(selected.other_user.id, true); },
-      unblock: () => { if (selected?.other_user) void changeBlock(selected.other_user.id, false); },
-    };
-    return <>{renderV12(controller)}</>;
+    finally { setSending(false); }
   }
 
   if (!authenticated) return <section className="eq-collab-guest"><MessageCircle aria-hidden="true" /><p>{copy.signIn}</p><Button onClick={onRequireAuth}>{copy.signInAction}</Button></section>;

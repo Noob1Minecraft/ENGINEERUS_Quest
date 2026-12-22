@@ -3,11 +3,6 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(24);
 
--- Baseline counts so fixture-integrity checks do not depend on pre-existing local rows.
-create temporary table _fixture_baseline on commit drop as
-select (select count(*) from public.profiles)::integer as profiles,
-       (select count(*) from public.project_members)::integer as project_members;
-
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
@@ -31,12 +26,7 @@ display_name = case id
   when '98000000-0000-4000-8000-000000000003' then 'Contact Second Member'
   when '98000000-0000-4000-8000-000000000004' then 'Contact Pending'
   else 'Contact Outsider' end,
-profile_visibility = 'private'
--- Only this file's fixture profiles: never rename or re-scope pre-existing local users.
-where id in (
-  '98000000-0000-4000-8000-000000000001','98000000-0000-4000-8000-000000000002','98000000-0000-4000-8000-000000000003',
-  '98000000-0000-4000-8000-000000000004','98000000-0000-4000-8000-000000000005'
-);
+profile_visibility = 'private';
 
 insert into public.projects (id, owner_id, title, status, visibility)
 values ('98100000-0000-4000-8000-000000000001','98000000-0000-4000-8000-000000000001','Private contact project','open','private');
@@ -119,8 +109,8 @@ select is((select count(*)::integer from public.direct_conversations),1,'eligibl
 -- Fixture-integrity counts run as the transaction owner. Authenticated RLS
 -- visibility is covered by the eligible-contact assertions above.
 reset role;
-select is((select count(*)::integer from public.profiles),(select profiles + 5 from _fixture_baseline),'projection does not alter profiles');
-select is((select count(*)::integer from public.project_members),(select project_members + 2 from _fixture_baseline),'projection does not alter project membership');
+select is((select count(*)::integer from public.profiles),5,'projection does not alter profiles');
+select is((select count(*)::integer from public.project_members),2,'projection does not alter project membership');
 
 select * from finish();
 rollback;

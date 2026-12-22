@@ -31,15 +31,12 @@ import {
 } from '../projects/projectApi';
 import { ProjectRecruitmentPanel, ProjectRequestsPanel } from './ProjectRecruitmentPanel';
 import { Button, EmptyState, LoadingState } from './ui';
-import type { ProjectsController, ProjectsRenderers } from './collabController';
 
 type ProjectsTabProps = {
   authenticated: boolean;
   lang: Language;
   onRequireAuth: () => void;
   onOpenConversation?: (conversationId: string) => void;
-  /** DEV-only alternative presentation (V12): this component's own state/handlers, plus V12 renderers for the embedded panels. */
-  renderV12?: ProjectsRenderers;
 };
 
 type ProjectForm = {
@@ -84,8 +81,6 @@ const COPY = {
     description: 'Project brief', visibility: 'Access', private: 'Private', authenticated: 'Engineerus members', public: 'Public', search: 'Search', discipline: 'Discipline', status: 'Status', all: 'All', loading: 'Loading projects…', workshop: 'Project workshop', signInAction: 'Sign in',
   },
 } satisfies Record<Language, Record<string, string>>;
-
-export type ProjectsCopy = typeof COPY['ru'];
 
 const STATUS_LABEL: Record<Language, Record<ProjectStatus, string>> = {
   ru: { draft: 'Черновик', open: 'Открыт', in_progress: 'В работе', completed: 'Завершён', cancelled: 'Отменён', archived: 'Архив' },
@@ -188,7 +183,7 @@ function ProjectFields({
   );
 }
 
-export const ProjectsTab: React.FC<ProjectsTabProps> = ({ authenticated, lang, onRequireAuth, onOpenConversation, renderV12 }) => {
+export const ProjectsTab: React.FC<ProjectsTabProps> = ({ authenticated, lang, onRequireAuth, onOpenConversation }) => {
   const copy = COPY[lang];
   const [mode, setMode] = useState<'mine' | 'discover' | 'requests'>('mine');
   const [loading, setLoading] = useState(false);
@@ -353,26 +348,6 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({ authenticated, lang, o
     } finally {
       setSaving(false);
     }
-  }
-
-  if (renderV12) {
-    const owned = Boolean(selected && 'owner_id' in selected);
-    const controller: ProjectsController = {
-      lang, copy, statusLabels: STATUS_LABEL[lang], authenticated, requireAuth: onRequireAuth,
-      mode, setMode: (value) => { setMode(value); setSelected(null); setCreating(false); },
-      loading, saving, error, notice, taxonomies, mine, discovered,
-      hasMoreMine: Boolean(myCursor), hasMoreDiscover: Boolean(discoverCursor),
-      loadMoreMine: () => { void loadMoreMine(); }, loadMoreDiscover: () => { if (discoverCursor) void runDiscovery(discoverCursor); },
-      filters, setFilters, runDiscovery: () => { void runDiscovery(); },
-      creating, startCreate: () => { setCreating(true); setSelected(null); setForm(EMPTY_FORM); }, cancelCreate: () => setCreating(false),
-      form, setForm, submitCreate: (event) => { void submitCreate(event); },
-      selected, isOwner: owned, openProject: (id) => { void openProject(id); }, closeProject: () => setSelected(null),
-      editing, startEdit, cancelEdit: () => setEditing(false), submitEdit: (event) => { void submitEdit(event); },
-      archive: () => { void archiveSelected(); },
-      recruitment: selected && taxonomies ? <ProjectRecruitmentPanel project={selected} owner={owned} taxonomies={taxonomies} lang={lang} onOpenConversation={onOpenConversation} renderV12={renderV12.recruitment} /> : null,
-      requests: <ProjectRequestsPanel lang={lang} onOpenConversation={onOpenConversation} renderV12={renderV12.requests} />,
-    };
-    return <>{renderV12.projects(controller)}</>;
   }
 
   if (!authenticated) {

@@ -14,7 +14,7 @@ function repository(overrides: Partial<DirectChatRepository>={}): DirectChatRepo
   listEligibleContacts:async()=>[],
   getOrCreate:async()=>({conversation_id:CONVERSATION}), list:async()=>({conversations:[],next_cursor:null}),
   listMessages:async()=>({messages:[message],next_cursor:null}), send:async()=>message,
-  markRead:async()=>({read_at:NOW}), block:async()=>{}, unblock:async()=>{}, listBlocks:async()=>[], ...overrides,
+  markRead:async()=>({read_at:NOW}), block:async()=>{}, unblock:async()=>{}, ...overrides,
 }; }
 function appFor(repo:DirectChatRepository){ const app=express(); app.use(express.json());
   const auth:RequestHandler=(_q,r,n)=>{r.locals.auth={userId:USER,accessToken:'safe-token',claims:{}};n();};

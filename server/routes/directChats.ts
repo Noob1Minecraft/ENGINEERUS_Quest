@@ -85,15 +85,6 @@ export function createDirectChatsRouter(
       response.json(await repository.markRead(response.locals.auth.accessToken, id.data));
     } catch (error) { sendPersistenceError(response, error); }
   });
-  // The caller's own blocks only (identity from the verified token, never from the request).
-  router.get("/api/direct-chat/blocks", authenticate, readRateLimit, async (request, response) => {
-    try {
-      if (Object.keys(request.query).length) throw new PersistenceError(400, "invalid_block_query", "This request does not accept parameters.");
-      const blocks = await repository.listBlocks(response.locals.auth.accessToken, response.locals.auth.userId);
-      response.setHeader("Cache-Control", "no-store");
-      response.json({ blocks });
-    } catch (error) { sendPersistenceError(response, error); }
-  });
   router.post("/api/direct-chat/blocks/:profileId", authenticate, writeRateLimit, async (request, response) => {
     try {
       const id = uuid.safeParse(request.params.profileId);

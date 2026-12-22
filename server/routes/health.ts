@@ -1,27 +1,25 @@
 import { Router } from "express";
-import { resolveBuildVersion, type BuildVersion } from "../config/version";
 
 const SERVICE_NAME = "engineerus-api";
 
-function healthPayload(version: BuildVersion) {
+function healthPayload() {
   return {
     status: "ok",
     service: SERVICE_NAME,
-    version,
     timestamp: new Date().toISOString(),
     uptimeSeconds: Math.floor(process.uptime()),
   };
 }
 
-export function createHealthRouter(version: BuildVersion = resolveBuildVersion()): Router {
+export function createHealthRouter(): Router {
   const router = Router();
 
   router.get("/health", (_request, response) => {
-    response.status(200).json(healthPayload(version));
+    response.status(200).json(healthPayload());
   });
 
   router.get("/api/health", (_request, response) => {
-    response.status(200).json(healthPayload(version));
+    response.status(200).json(healthPayload());
   });
 
   return router;
